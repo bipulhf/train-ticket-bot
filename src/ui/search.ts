@@ -246,7 +246,7 @@ export class PlanColumn {
         el('div', { class: 'field' }, el('span', { text: 'Passengers' }), names),
         el('div', { class: 'field' }, el('span', { text: `Book with (each account books ${total} seat${total > 1 ? 's' : ''} on its own)` }), picks),
         el('label', { class: 'switch' }, autogo, el('span', { text: 'Confirm automatically after the OTP (skips the final check; account still locks 15 min if you do not pay)' })),
-        el('div', { class: 'plan-actions' }, cta, el('span', { class: 'note', text: isOpen ? 'Runs immediately through each selected account.' : 'The bot logs in 10 minutes before and starts polling 3 seconds before opening.' })),
+        el('div', { class: 'plan-actions' }, cta, el('span', { class: 'note', text: isOpen ? 'Runs immediately through each selected account.' : 'The bot logs in 2 minutes before and starts polling 3 seconds before opening.' })),
       ),
     );
   }

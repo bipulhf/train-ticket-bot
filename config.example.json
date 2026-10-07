@@ -11,7 +11,7 @@
   "windowSize": "1366,900",
   "logApi": false,
   "pollIntervalMs": 500,
-  "prepareBeforeMs": 600000,
+  "prepareBeforeMs": 120000,
   "accounts": [
     {
       "id": "acc1",
