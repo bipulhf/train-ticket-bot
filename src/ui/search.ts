@@ -20,10 +20,25 @@ export class PlanColumn {
   private state: UiState | null = null;
   private readonly results = el('div', { class: 'results' });
   private readonly plan = el('div', { class: 'plan' });
+  private readonly planHead = el('div', { class: 'plan-head' });
+  private readonly planSummary = el('div', { class: 'plan-summary' });
+  private readonly passengerList = el('div', { class: 'passenger-list' });
+  private readonly accountPicks = el('div', { class: 'accounts-pick' });
+  private readonly accountLabel = el('span');
+  private readonly planActions = el('div', { class: 'plan-actions' });
   private readonly form: HTMLElement;
 
   constructor(private readonly root: HTMLElement, private readonly onScheduled: () => void) {
     this.form = this.buildForm();
+    const autogo = el('input', { type: 'checkbox', checked: this.draft.autoGo, onchange: (e) => { this.draft.autoGo = (e.target as HTMLInputElement).checked; } });
+    this.plan.append(this.planHead,
+      el('div', { class: 'plan-body' },
+        this.planSummary,
+        el('div', { class: 'field' }, el('span', { text: 'Passengers' }), this.passengerList),
+        el('div', { class: 'field' }, this.accountLabel, this.accountPicks),
+        el('label', { class: 'switch' }, autogo, el('span', { text: 'Confirm automatically after the OTP (skips the final check; account still locks 15 min if you do not pay)' })),
+        this.planActions,
+      ));
     root.append(
       el('div', { class: 'section-title' }, el('h2', { text: 'Plan a trip' }), el('span', { class: 'muted', text: 'A little planning. A smoother journey.' })),
       this.form, this.results, this.plan,
@@ -36,7 +51,7 @@ export class PlanColumn {
     this.state = s;
     if (this.draft.accounts.size === 0) for (const a of s.accounts) this.draft.accounts.add(a.id);
     const first = s.accounts[0];
-    if (first?.displayName && this.draft.names.every((n) => !n)) { this.draft.names = [first.displayName]; this.renderPlan(); }
+    if (first?.displayName && this.draft.names.every((n) => !n)) this.draft.names = [first.displayName];
     if (this.pendingAuto && this.searchAccount()) { this.pendingAuto = false; void this.search(); }
     this.renderPlan();
   }
@@ -207,8 +222,6 @@ export class PlanColumn {
 
   private renderPlan(): void {
     const d = this.draft;
-    const box = this.plan;
-    box.innerHTML = '';
     const journey = isoToJourney(d.iso);
     const open = saleOpenFromIso(d.iso);
     const ready = !!(d.from && d.to && journey && d.classes.length);
@@ -217,38 +230,41 @@ export class PlanColumn {
     while (d.names.length < total) d.names.push('');
     const accounts = this.state?.accounts ?? [];
 
-    const names = el('div', { class: 'passenger-list' });
+    // Keep existing inputs attached so live updates preserve focus and selection.
+    while (this.passengerList.children.length > total) this.passengerList.lastElementChild?.remove();
     for (let i = 0; i < total; i++) {
       const type: Passenger['type'] = i >= d.adults ? 'child' : 'adult';
-      names.append(el('div', { class: 'passenger' },
-        el('input', { class: 'input', placeholder: `${type === 'child' ? 'Child' : 'Adult'} ${i + 1}, name as on NID`, maxlength: '25', value: d.names[i] ?? '', oninput: (e) => { d.names[i] = (e.target as HTMLInputElement).value; } }),
-        el('span', { class: 'input', style: 'display:flex;align-items:center;color:var(--muted)', text: type === 'child' ? 'Child' : 'Adult' })));
+      let row = this.passengerList.children[i];
+      if (!row) {
+        row = el('div', { class: 'passenger' },
+          el('input', { class: 'input', maxlength: '25', oninput: (e) => { d.names[i] = (e.target as HTMLInputElement).value; } }),
+          el('span', { class: 'input', style: 'display:flex;align-items:center;color:var(--muted)' }));
+        this.passengerList.append(row);
+      }
+      const input = row.querySelector('input')!;
+      input.placeholder = `${type === 'child' ? 'Child' : 'Adult'} ${i + 1}, name as on NID`;
+      if (input.value !== d.names[i]) input.value = d.names[i] ?? '';
+      row.querySelector('span')!.textContent = type === 'child' ? 'Child' : 'Adult';
     }
     const picks = el('div', { class: 'accounts-pick' });
     for (const a of accounts) {
       const on = d.accounts.has(a.id);
       picks.append(el('button', { type: 'button', class: `chip ${on ? 'is-on' : ''}`, onclick: () => { if (on) d.accounts.delete(a.id); else d.accounts.add(a.id); this.renderPlan(); } }, a.label, el('span', { class: 'muted', text: a.loggedIn ? '' : ' (logged out)' })));
     }
-    const autogo = el('input', { type: 'checkbox', checked: d.autoGo, onchange: (e) => { d.autoGo = (e.target as HTMLInputElement).checked; } });
     const cta = el('button', { class: 'btn btn-primary btn-lg', type: 'button', disabled: !ready || d.accounts.size === 0, onclick: () => void this.schedule() }, isOpen ? 'Book now' : 'Schedule for opening');
 
-    box.append(
-      el('div', { class: 'plan-head' }, el('h3', { text: 'Your plan' }), open ? (isOpen ? el('span', { class: 'pill ok', text: 'Sale open now' }) : countdown(open, 'Opens in', 10 * 60_000)) : null),
-      el('div', { class: 'plan-body' },
-        el('div', { class: 'plan-summary' },
-          el('div', {}, el('span', { text: 'Route' }), el('b', { text: d.from && d.to ? `${d.from} → ${d.to}` : 'Pick stations' })),
-          el('div', {}, el('span', { text: 'Journey' }), el('b', { text: journey ?? '' })),
-          el('div', {}, el('span', { text: 'Sale opens' }), el('b', { text: open ? `${fmtDhaka(open, false)} BST` : '' })),
-          el('div', {}, el('span', { text: 'Seats' }), el('b', { text: `${total} (${d.adults} adult${d.children ? `, ${d.children} child` : ''})` })),
-          el('div', {}, el('span', { text: 'Classes in order' }), el('b', { text: d.classes.join(' › ') || 'Pick at least one' })),
-          el('div', {}, el('span', { text: 'Train' }), el('b', { text: d.train ?? 'First train with seats' })),
-        ),
-        el('div', { class: 'field' }, el('span', { text: 'Passengers' }), names),
-        el('div', { class: 'field' }, el('span', { text: `Book with (each account books ${total} seat${total > 1 ? 's' : ''} on its own)` }), picks),
-        el('label', { class: 'switch' }, autogo, el('span', { text: 'Confirm automatically after the OTP (skips the final check; account still locks 15 min if you do not pay)' })),
-        el('div', { class: 'plan-actions' }, cta, el('span', { class: 'note', text: isOpen ? 'Runs immediately through each selected account.' : 'The bot logs in 2 minutes before and starts polling 3 seconds before opening.' })),
-      ),
+    this.planHead.replaceChildren(el('h3', { text: 'Your plan' }), ...(open ? [isOpen ? el('span', { class: 'pill ok', text: 'Sale open now' }) : countdown(open, 'Opens in', 10 * 60_000)] : []));
+    this.planSummary.replaceChildren(
+      el('div', {}, el('span', { text: 'Route' }), el('b', { text: d.from && d.to ? `${d.from} → ${d.to}` : 'Pick stations' })),
+      el('div', {}, el('span', { text: 'Journey' }), el('b', { text: journey ?? '' })),
+      el('div', {}, el('span', { text: 'Sale opens' }), el('b', { text: open ? `${fmtDhaka(open, false)} BST` : '' })),
+      el('div', {}, el('span', { text: 'Seats' }), el('b', { text: `${total} (${d.adults} adult${d.children ? `, ${d.children} child` : ''})` })),
+      el('div', {}, el('span', { text: 'Classes in order' }), el('b', { text: d.classes.join(' › ') || 'Pick at least one' })),
+      el('div', {}, el('span', { text: 'Train' }), el('b', { text: d.train ?? 'First train with seats' })),
     );
+    this.accountLabel.textContent = `Book with (each account books ${total} seat${total > 1 ? 's' : ''} on its own)`;
+    this.accountPicks.replaceChildren(...picks.childNodes);
+    this.planActions.replaceChildren(cta, el('span', { class: 'note', text: isOpen ? 'Runs immediately through each selected account.' : 'The bot logs in 2 minutes before and starts polling 3 seconds before opening.' }));
   }
 
   private async schedule(): Promise<void> {
