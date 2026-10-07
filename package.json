@@ -1,0 +1,29 @@
+{
+  "name": "train-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Bangladesh Railway e-ticket booking bot: Chromium extension + Node coordinator with per-account web UI.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "npm run build:server && npm run build:web",
+    "build:server": "tsc -p tsconfig.json",
+    "build:web": "tsc -p tsconfig.web.json --noEmit && node scripts/build-web.mjs",
+    "start": "node dist/server/main.js",
+    "dev": "npm run build && node dist/server/main.js",
+    "install-browser": "node scripts/install-browser.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.280",
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.5.12",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  }
+}

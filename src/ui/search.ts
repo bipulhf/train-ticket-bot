@@ -1,0 +1,271 @@
+// Plan column: flight-style search, result rows, and the plan summary that
+// schedules one job per chosen account.
+import type { AccountView, JobView, Passenger, SearchResult, TrainSummary, UiState } from '../shared/protocol.js';
+import { api } from './api.js';
+import { countdown, el, toast } from './components.js';
+import { fmtDhaka, isoToJourney, saleOpenFromIso, todayIsoDhaka } from './format.js';
+
+const CLASSES = ['SHOVAN', 'S_CHAIR', 'SNIGDHA', 'F_SEAT', 'F_CHAIR', 'AC_S', 'F_BERTH', 'AC_B', 'AC_CHAIR'];
+
+interface Draft {
+  from: string; to: string; iso: string; adults: number; children: number;
+  classes: string[]; train: string | null; autoGo: boolean; names: string[]; accounts: Set<string>;
+}
+
+export class PlanColumn {
+  private draft: Draft = { from: '', to: '', iso: todayIsoDhaka(10), adults: 1, children: 0, classes: [], train: null, autoGo: false, names: [], accounts: new Set() };
+  private trains: TrainSummary[] = [];
+  private searched: { date: string; probe: boolean } | null = null;
+  private loading = false;
+  private state: UiState | null = null;
+  private readonly results = el('div', { class: 'results' });
+  private readonly plan = el('div', { class: 'plan' });
+  private readonly form: HTMLElement;
+
+  constructor(private readonly root: HTMLElement, private readonly onScheduled: () => void) {
+    this.form = this.buildForm();
+    root.append(
+      el('div', { class: 'section-title' }, el('h2', { text: 'Plan a trip' }), el('span', { class: 'muted', text: 'Search like a flight, then schedule the bot.' })),
+      this.form, this.results, this.plan,
+    );
+    this.renderPlan();
+    this.applyUrl();
+  }
+
+  setState(s: UiState): void {
+    this.state = s;
+    if (this.draft.accounts.size === 0) for (const a of s.accounts) this.draft.accounts.add(a.id);
+    const first = s.accounts[0];
+    if (first?.displayName && this.draft.names.every((n) => !n)) { this.draft.names = [first.displayName]; this.renderPlan(); }
+    if (this.pendingAuto && this.searchAccount()) { this.pendingAuto = false; void this.search(); }
+    this.renderPlan();
+  }
+  private pendingAuto = false;
+
+  /** Prefill from URL: ?from=Dhaka&to=Rajshahi&date=2026-10-18&class=SNIGDHA,S_CHAIR&seats=2 */
+  private applyUrl(): void {
+    const q = new URLSearchParams(location.search);
+    const from = q.get('from'), to = q.get('to');
+    if (!from || !to) return;
+    this.draft.from = from; this.draft.to = to;
+    this.q<HTMLInputElement>('.input[placeholder=Dhaka]').value = from;
+    this.q<HTMLInputElement>('.input[placeholder=Rajshahi]').value = to;
+    const date = q.get('date');
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) { this.draft.iso = date; this.drawDays(); }
+    const cls = (q.get('class') ?? '').split(',').map((c) => c.trim().toUpperCase()).filter((c) => CLASSES.includes(c));
+    if (cls.length) { this.draft.classes = cls; this.syncChips(); }
+    const seats = Number(q.get('seats'));
+    if (seats >= 1 && seats <= 4) { this.draft.adults = seats; this.form.querySelector('output')!.value = String(seats); }
+    this.pendingAuto = true;
+  }
+
+  private syncChips(): void {
+    const d = this.draft;
+    this.form.querySelectorAll<HTMLElement>('.chip').forEach((chip) => {
+      const name = chip.lastChild?.textContent ?? '';
+      const i = d.classes.indexOf(name);
+      chip.classList.toggle('is-on', i >= 0);
+      const n = chip.querySelector('.n');
+      if (i >= 0) { if (n) n.textContent = String(i + 1); else chip.prepend(el('span', { class: 'n', text: String(i + 1) })); } else n?.remove();
+    });
+  }
+
+  private q<T extends HTMLElement>(sel: string): T { return this.form.querySelector(sel) as T; }
+
+  private buildForm(): HTMLElement {
+    const from = el('input', { class: 'input', list: 'stations', placeholder: 'Dhaka', autocomplete: 'off', oninput: () => { this.draft.from = from.value.trim(); } });
+    const to = el('input', { class: 'input', list: 'stations', placeholder: 'Rajshahi', autocomplete: 'off', oninput: () => { this.draft.to = to.value.trim(); } });
+    const days = el('div', { class: 'days', role: 'radiogroup', 'aria-label': 'Journey date' });
+    this.daysEl = days;
+    this.drawDays();
+    const swap = el('button', { class: 'btn btn-icon', type: 'button', title: 'Swap stations', 'aria-label': 'Swap stations', onclick: () => { [from.value, to.value] = [to.value, from.value]; this.draft.from = from.value; this.draft.to = to.value; } }, '⇄');
+    const stepper = (key: 'adults' | 'children', min: number) => {
+      const out = el('output', { text: String(this.draft[key]) });
+      const dec = el('button', { type: 'button', 'aria-label': `fewer ${key}`, onclick: () => { if (this.draft[key] > min && this.total() > 1) { this.draft[key]--; out.value = String(this.draft[key]); this.renderPlan(); } } }, '−');
+      const inc = el('button', { type: 'button', 'aria-label': `more ${key}`, onclick: () => { if (this.total() < 4) { this.draft[key]++; out.value = String(this.draft[key]); this.renderPlan(); } } }, '+');
+      return el('div', { class: 'stepper' }, dec, out, inc);
+    };
+    const chips = el('div', { class: 'chips' });
+    const drawChips = () => {
+      chips.innerHTML = '';
+      for (const c of CLASSES) {
+        const i = this.draft.classes.indexOf(c);
+        chips.append(el('button', { type: 'button', class: `chip ${i >= 0 ? 'is-on' : ''}`, onclick: () => { if (i >= 0) this.draft.classes.splice(i, 1); else this.draft.classes.push(c); drawChips(); this.renderResults(); this.renderPlan(); } },
+          i >= 0 ? el('span', { class: 'n', text: String(i + 1) }) : null, c));
+      }
+    };
+    drawChips();
+    const search = el('button', { class: 'btn btn-primary btn-lg', type: 'submit' }, 'Search trains');
+    const note = el('span', { class: 'note' });
+    const form = el('form', { class: 'search-card', onsubmit: (e) => { e.preventDefault(); void this.search(); } },
+      el('div', { class: 'route-row' }, el('label', { class: 'field' }, el('span', { text: 'From' }), from), swap, el('label', { class: 'field' }, el('span', { text: 'To' }), to)),
+      el('div', { class: 'meta-row' },
+        el('div', { class: 'field field-days' }, el('span', { text: 'Journey date (railway sells 10 days ahead; the last day opens tomorrow 08:00)' }), days),
+        el('div', { class: 'field' }, el('span', { text: 'Adults' }), stepper('adults', 1)),
+        el('div', { class: 'field' }, el('span', { text: 'Children (3 to 12)' }), stepper('children', 0)),
+      ),
+      el('div', { class: 'pref-row' }, el('span', { class: 'hint', text: 'Class preference, click in the order you would accept. Max 4 seats per account.' }), chips),
+      el('div', { class: 'search-actions' }, search, note),
+    );
+    this.noteEl = note;
+    return form;
+  }
+  private noteEl: HTMLElement | null = null;
+  private daysEl: HTMLElement | null = null;
+
+  /** Day strip: today through today+11 selectable, two more shown disabled like the railway site. */
+  private drawDays(): void {
+    const box = this.daysEl;
+    if (!box) return;
+    box.innerHTML = '';
+    const now = Date.now();
+    for (let i = 0; i < 14; i++) {
+      const iso = todayIsoDhaka(i);
+      const open = saleOpenFromIso(iso) ?? 0;
+      const allowed = i <= 11;
+      const d = new Date(iso + 'T00:00:00Z');
+      const dayOf = (t: number) => Math.floor((t + 6 * 3600_000) / 86400_000);
+      const inDays = dayOf(open) - dayOf(now);
+      const status = !allowed ? 'not yet' : open <= now ? 'on sale' : inDays === 0 ? 'opens today 08:00' : inDays === 1 ? 'opens tomorrow 08:00' : `opens ${fmtDhaka(open, false).split(',')[0]}`;
+      const btn = el('button', { type: 'button', role: 'radio', 'aria-checked': String(this.draft.iso === iso), class: `day ${this.draft.iso === iso ? 'is-on' : ''} ${!allowed ? 'is-off' : open <= now ? 'is-open' : 'is-soon'}`, disabled: !allowed,
+        onclick: () => { this.draft.iso = iso; this.drawDays(); this.renderPlan(); } },
+        el('span', { class: 'wd', text: d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }) }),
+        el('span', { class: 'dn', text: String(d.getUTCDate()) }),
+        el('span', { class: 'mo', text: d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }) }),
+        el('span', { class: 'st', text: status }));
+      box.append(btn);
+    }
+    requestAnimationFrame(() => box.querySelector('.day.is-on')?.scrollIntoView({ block: 'nearest', inline: 'center' }));
+  }
+
+  private total(): number { return this.draft.adults + this.draft.children; }
+
+  private searchAccount(): AccountView | undefined {
+    return this.state?.accounts.find((a) => a.connected) ?? this.state?.accounts[0];
+  }
+
+  private async search(): Promise<void> {
+    const d = this.draft;
+    const journey = isoToJourney(d.iso);
+    if (!d.from || !d.to || !journey) { toast('Enter from, to and a date.'); return; }
+    const acc = this.searchAccount();
+    if (!acc) { toast('Add an account first; the bot searches through its browser.'); return; }
+    const open = saleOpenFromIso(d.iso) ?? 0;
+    const probe = open > Date.now();
+    const date = probe ? (isoToJourney(todayIsoDhaka(9)) ?? journey) : journey;
+    this.loading = true;
+    this.searched = { date, probe };
+    this.renderResults();
+    try {
+      const r = await api<SearchResult>('/api/search', { method: 'POST', body: JSON.stringify({ accountId: acc.id, from: d.from, to: d.to, date, cls: d.classes[0] ?? 'S_CHAIR' }) });
+      if (!r.ok) { toast(`Search failed: ${r.error ?? r.status}`); this.trains = []; }
+      else this.trains = r.trains;
+    } catch (e) { toast((e as Error).message); this.trains = []; }
+    this.loading = false;
+    this.renderResults();
+    this.renderPlan();
+  }
+
+  private renderResults(): void {
+    const box = this.results;
+    box.innerHTML = '';
+    if (!this.searched) return;
+    const d = this.draft;
+    const head = el('div', { class: 'results-head' },
+      el('h3', { text: `${d.from} → ${d.to}` }),
+      el('span', { class: 'muted', text: this.searched.probe ? `Not on sale yet. Trains shown for ${this.searched.date}; seat counts will differ on your date.` : `Seats online right now for ${this.searched.date}.` }),
+    );
+    box.append(head);
+    if (this.loading) { for (let i = 0; i < 4; i++) box.append(el('div', { class: 'skeleton' })); return; }
+    if (!this.trains.length) { box.append(el('div', { class: 'empty', text: 'No trains listed for this route and date. Check the station spelling (as on the railway site).' })); return; }
+    for (const t of this.trains) {
+      const classes = el('div', { class: 'classes' });
+      for (const s of t.seatTypes) {
+        const on = d.train === t.tripNumber && d.classes[0] === s.type;
+        const none = s.online === 0 && !this.searched.probe;
+        classes.append(el('button', { type: 'button', class: `fare ${on ? 'is-on' : ''} ${d.classes.includes(s.type) ? 'is-pref' : ''} ${none ? 'none' : ''}`, onclick: () => this.pick(t, s.type) },
+          el('span', { class: 'cls', text: s.type }), el('span', { class: 'price', text: `৳${s.fare + s.vat}` }),
+          el('span', { class: 'seats', text: this.searched?.probe ? `${s.online} today` : s.online > 0 ? `${s.online} seats` : 'sold out' })));
+      }
+      box.append(el('div', { class: `result ${d.train === t.tripNumber ? 'is-selected' : ''}` },
+        el('div', {}, el('div', { class: 'train', text: t.tripNumber }), el('div', { class: 'times' }, el('b', { text: t.departure }), '→', el('b', { text: t.arrival }))),
+        classes));
+    }
+  }
+
+  private pick(t: TrainSummary, cls: string): void {
+    const d = this.draft;
+    if (d.train === t.tripNumber && d.classes[0] === cls) { d.train = null; }
+    else {
+      d.train = t.tripNumber;
+      d.classes = [cls, ...d.classes.filter((c) => c !== cls)];
+      this.syncChips();
+    }
+    this.renderResults();
+    this.renderPlan();
+  }
+
+  private renderPlan(): void {
+    const d = this.draft;
+    const box = this.plan;
+    box.innerHTML = '';
+    const journey = isoToJourney(d.iso);
+    const open = saleOpenFromIso(d.iso);
+    const ready = !!(d.from && d.to && journey && d.classes.length);
+    const isOpen = open !== null && open <= Date.now();
+    const total = this.total();
+    while (d.names.length < total) d.names.push('');
+    const accounts = this.state?.accounts ?? [];
+
+    const names = el('div', { class: 'passenger-list' });
+    for (let i = 0; i < total; i++) {
+      const type: Passenger['type'] = i >= d.adults ? 'child' : 'adult';
+      names.append(el('div', { class: 'passenger' },
+        el('input', { class: 'input', placeholder: `${type === 'child' ? 'Child' : 'Adult'} ${i + 1}, name as on NID`, maxlength: '25', value: d.names[i] ?? '', oninput: (e) => { d.names[i] = (e.target as HTMLInputElement).value; } }),
+        el('span', { class: 'input', style: 'display:flex;align-items:center;color:var(--muted)', text: type === 'child' ? 'Child' : 'Adult' })));
+    }
+    const picks = el('div', { class: 'accounts-pick' });
+    for (const a of accounts) {
+      const on = d.accounts.has(a.id);
+      picks.append(el('button', { type: 'button', class: `chip ${on ? 'is-on' : ''}`, onclick: () => { if (on) d.accounts.delete(a.id); else d.accounts.add(a.id); this.renderPlan(); } }, a.label, el('span', { class: 'muted', text: a.loggedIn ? '' : ' (logged out)' })));
+    }
+    const autogo = el('input', { type: 'checkbox', checked: d.autoGo, onchange: (e) => { d.autoGo = (e.target as HTMLInputElement).checked; } });
+    const cta = el('button', { class: 'btn btn-primary btn-lg', type: 'button', disabled: !ready || d.accounts.size === 0, onclick: () => void this.schedule() }, isOpen ? 'Book now' : 'Schedule for opening');
+
+    box.append(
+      el('div', { class: 'plan-head' }, el('h3', { text: 'Your plan' }), open ? (isOpen ? el('span', { class: 'pill ok', text: 'Sale open now' }) : countdown(open, 'Opens in', 10 * 60_000)) : null),
+      el('div', { class: 'plan-body' },
+        el('div', { class: 'plan-summary' },
+          el('div', {}, el('span', { text: 'Route' }), el('b', { text: d.from && d.to ? `${d.from} → ${d.to}` : 'Pick stations' })),
+          el('div', {}, el('span', { text: 'Journey' }), el('b', { text: journey ?? '' })),
+          el('div', {}, el('span', { text: 'Sale opens' }), el('b', { text: open ? `${fmtDhaka(open, false)} BST` : '' })),
+          el('div', {}, el('span', { text: 'Seats' }), el('b', { text: `${total} (${d.adults} adult${d.children ? `, ${d.children} child` : ''})` })),
+          el('div', {}, el('span', { text: 'Classes in order' }), el('b', { text: d.classes.join(' › ') || 'Pick at least one' })),
+          el('div', {}, el('span', { text: 'Train' }), el('b', { text: d.train ?? 'First train with seats' })),
+        ),
+        el('div', { class: 'field' }, el('span', { text: 'Passengers' }), names),
+        el('div', { class: 'field' }, el('span', { text: `Book with (each account books ${total} seat${total > 1 ? 's' : ''} on its own)` }), picks),
+        el('label', { class: 'switch' }, autogo, el('span', { text: 'Confirm automatically after the OTP (skips the final check; account still locks 15 min if you do not pay)' })),
+        el('div', { class: 'plan-actions' }, cta, el('span', { class: 'note', text: isOpen ? 'Runs immediately through each selected account.' : 'The bot logs in 10 minutes before and starts polling 3 seconds before opening.' })),
+      ),
+    );
+  }
+
+  private async schedule(): Promise<void> {
+    const d = this.draft;
+    const journey = isoToJourney(d.iso);
+    if (!journey) return;
+    const total = this.total();
+    const passengers: Passenger[] = [];
+    for (let i = 0; i < total; i++) passengers.push({ name: (d.names[i] ?? '').trim(), type: i >= d.adults ? 'child' : 'adult' });
+    if (passengers.some((p) => !p.name)) { toast('Every passenger needs a name.'); return; }
+    const open = saleOpenFromIso(d.iso) ?? 0;
+    const body = { from: d.from, to: d.to, date: journey, classes: d.classes, seats: total, train: d.train, passengers, autoGo: d.autoGo, now: open <= Date.now() };
+    let ok = 0;
+    for (const id of d.accounts) {
+      try { await api<{ job: JobView }>('/api/book', { method: 'POST', body: JSON.stringify({ accountId: id, ...body }) }); ok++; }
+      catch (e) { toast(`${id}: ${(e as Error).message}`); }
+    }
+    if (ok) { toast(ok === 1 ? 'Booking scheduled.' : `Scheduled on ${ok} accounts.`); this.onScheduled(); }
+  }
+}

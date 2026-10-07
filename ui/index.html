@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Train Bot</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="app-bar">
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Train Bot</a>
+  <nav class="tabs" aria-label="Sections">
+    <button class="tab is-active" data-tab="plan">Plan</button>
+    <button class="tab" data-tab="bookings">Bookings<span class="tab-dot" hidden></span></button>
+  </nav>
+  <div class="bar-right">
+    <span class="next-open" id="next-open" title="Next ticket release"></span>
+    <span class="pill" id="conn">connecting</span>
+  </div>
+</header>
+<main class="layout">
+  <section id="plan" class="col col-plan" aria-label="Plan a trip"></section>
+  <section id="bookings" class="col col-bookings" aria-label="Bookings"></section>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="pw"><form method="dialog"><h3>Enter the UI password</h3><input id="pwInput" type="password" autofocus placeholder="Password"><button class="btn btn-primary">Continue</button></form></dialog>
+<script src="/app.js"></script>
+</body>
+</html>

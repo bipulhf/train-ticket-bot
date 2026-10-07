@@ -1,0 +1,13 @@
+services:
+  train-bot:
+    build: .
+    container_name: train-bot
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      UI_PASSWORD: "change-me"
+      # HEADLESS: "1"   # try only if Turnstile still passes headless on your host
+    volumes:
+      - ./data:/data
+    shm_size: "1gb"

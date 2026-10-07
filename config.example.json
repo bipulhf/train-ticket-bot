@@ -1,0 +1,28 @@
+{
+  "uiHost": "127.0.0.1",
+  "uiPort": 3000,
+  "uiPassword": "",
+  "hubHost": "127.0.0.1",
+  "hubPort": 8766,
+  "chromePath": "",
+  "headless": false,
+  "noSandbox": false,
+  "display": "",
+  "windowSize": "1366,900",
+  "logApi": false,
+  "pollIntervalMs": 500,
+  "prepareBeforeMs": 600000,
+  "accounts": [
+    {
+      "id": "acc1",
+      "label": "Me",
+      "mobile": "01XXXXXXXXX",
+      "password": "eticket-password",
+      "bkashWallet": "01XXXXXXXXX",
+      "passengers": [
+        { "name": "MD. SHAHIDUZZAMAN", "type": "adult" },
+        { "name": "Rahim Uddin", "type": "adult" }
+      ]
+    }
+  ]
+}

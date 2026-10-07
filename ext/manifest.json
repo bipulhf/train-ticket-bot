@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Train Bot Bridge",
+  "version": "0.1.0",
+  "description": "Drives eticket.railway.gov.bd on behalf of the local Train Bot coordinator.",
+  "permissions": ["tabs", "storage", "alarms", "declarativeNetRequest", "webNavigation"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["*://eticket.railway.gov.bd/*"], "js": ["page.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["*://eticket.railway.gov.bd/*"], "js": ["bridge.js"], "run_at": "document_start" }
+  ],
+  "declarative_net_request": {
+    "rule_resources": [{ "id": "block_pay", "enabled": true, "path": "rules.json" }]
+  }
+}
