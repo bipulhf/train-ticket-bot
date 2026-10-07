@@ -23,10 +23,11 @@ export function initials(label: string): string {
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?';
 }
 
+const AVATAR_HUES = [95, 300, 40, 180, 130, 20];
 export function avatarHue(label: string): number {
   let h = 0;
-  for (const ch of label) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return h;
+  for (const ch of label) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR_HUES[h % AVATAR_HUES.length] ?? 300;
 }
 
 export function stageOf(acc: AccountView): { text: string; tone: '' | 'ok' | 'warn' | 'bad' | 'accent'; attention: boolean } {
@@ -61,7 +62,7 @@ export class BookingsColumn {
   constructor(root: HTMLElement) {
     this.addForm = this.addAccountForm();
     this.addForm.hidden = true;
-    root.append(el('div', { class: 'section-title' }, el('h2', { text: 'Bookings' }), el('span', { class: 'muted', text: 'One story per account.' })), this.rail, this.addForm, this.detail);
+    root.append(el('div', { class: 'section-title' }, el('h2', { text: 'Your bookings' }), el('span', { class: 'muted', text: 'Every account. Every next step.' })), this.rail, this.addForm, this.detail);
   }
 
   setState(s: UiState): void {
@@ -160,13 +161,18 @@ export class BookingsColumn {
     body.innerHTML = '';
     const j = acc.job;
     if (!j) {
-      body.append(el('div', { class: 'empty', text: 'No booking planned for this account. Search a trip on the Plan side and tick this account under "Book with".' }));
+      body.append(el('div', { class: 'empty booking-empty' },
+        el('span', { class: 'empty-mark', 'aria-hidden': 'true', text: '↗' }),
+        el('h4', { text: 'A new journey starts here' }),
+        el('p', { text: 'Plan a trip, then select this account under "Book with". Your booking progress will appear here.' })));
       return;
     }
+    const action = this.action(acc, j);
+    action.dataset['state'] = j.state;
     body.append(
       el('div', { class: 'trip-line' }, el('b', { text: `${j.from} → ${j.to}` }), ` · ${j.date} · ${j.seats} × ${j.classes.join(' › ')}`, el('div', { class: 'muted', text: `${j.train ?? 'First train with seats'} · ${j.passengers.map((p) => p.name).join(', ')}` })),
       this.stepper(j),
-      this.action(acc, j),
+      action,
     );
   }
 
@@ -215,11 +221,11 @@ export class BookingsColumn {
       case 'awaiting_otp': {
         const box = otpInput((code) => { void this.send(id, `otp ${code}`); toast('Code sent to the bot.'); });
         return el('div', { class: 'action hot' },
-          el('h4', { text: 'Seats are yours for now' }),
-          this.seatsBlock(j),
+          el('h4', { text: 'Enter your railway code' }),
           el('p', { class: 'lead', text: `Type the 4-digit code the railway just sent to ${acc.mobile}.` }),
           box,
-          el('div', { class: 'row-actions' }, hold, el('button', { class: 'btn btn-quiet', onclick: () => void this.send(id, 'resend') }, 'Resend code'), cancel));
+          el('div', { class: 'row-actions' }, hold, el('button', { class: 'btn btn-quiet', onclick: () => void this.send(id, 'resend') }, 'Resend code'), cancel),
+          this.seatsBlock(j));
       }
       case 'passengers':
         return el('div', { class: 'action hot' }, el('h4', { text: 'Filling passenger names' }), this.seatsBlock(j), hold);
@@ -237,11 +243,11 @@ export class BookingsColumn {
         const copy = el('button', { class: 'btn', onclick: () => { void navigator.clipboard.writeText(url).then(() => toast('Link copied.')); } }, 'Copy link');
         return el('div', { class: 'action hot' },
           el('h4', { text: j.fare ? `Pay ${j.fare.total} ৳ with bKash` : 'Pay with bKash' }),
-          this.seatsBlock(j),
           el('p', { class: 'lead', text: 'Open this one-time link on your phone and pay. The bot watches your purchase history and fetches the ticket.' }),
           el('a', { class: 'btn btn-primary btn-lg btn-block', href: url, target: '_blank', rel: 'noopener' }, 'Open bKash payment'),
           el('div', { class: 'linkbox' }, el('input', { class: 'input', readonly: true, value: url }), copy),
-          el('div', { class: 'row-actions' }, j.paymentDeadline ? countdown(j.paymentDeadline, 'Pay within', 3 * 60_000) : null, el('span', { class: 'muted', text: 'If your phone shows "booking unsuccessful" after paying, ignore it; the result appears here.' })));
+          el('div', { class: 'row-actions' }, j.paymentDeadline ? countdown(j.paymentDeadline, 'Pay within', 3 * 60_000) : null, el('span', { class: 'muted', text: 'If your phone shows "booking unsuccessful" after paying, ignore it; the result appears here.' })),
+          this.seatsBlock(j));
       }
       case 'done':
         return el('div', { class: 'action good' },

@@ -25,7 +25,7 @@ export class PlanColumn {
   constructor(private readonly root: HTMLElement, private readonly onScheduled: () => void) {
     this.form = this.buildForm();
     root.append(
-      el('div', { class: 'section-title' }, el('h2', { text: 'Plan a trip' }), el('span', { class: 'muted', text: 'Search like a flight, then schedule the bot.' })),
+      el('div', { class: 'section-title' }, el('h2', { text: 'Plan a trip' }), el('span', { class: 'muted', text: 'A little planning. A smoother journey.' })),
       this.form, this.results, this.plan,
     );
     this.renderPlan();
@@ -100,11 +100,11 @@ export class PlanColumn {
     const form = el('form', { class: 'search-card', onsubmit: (e) => { e.preventDefault(); void this.search(); } },
       el('div', { class: 'route-row' }, el('label', { class: 'field' }, el('span', { text: 'From' }), from), swap, el('label', { class: 'field' }, el('span', { text: 'To' }), to)),
       el('div', { class: 'meta-row' },
-        el('div', { class: 'field field-days' }, el('span', { text: 'Journey date (railway sells 10 days ahead; the last day opens tomorrow 08:00)' }), days),
+        el('div', { class: 'field field-days' }, el('span', { text: 'Journey date' }), el('span', { class: 'field-hint', text: 'Tickets open 10 days before travel, at 08:00 BST.' }), days),
         el('div', { class: 'field' }, el('span', { text: 'Adults' }), stepper('adults', 1)),
         el('div', { class: 'field' }, el('span', { text: 'Children (3 to 12)' }), stepper('children', 0)),
       ),
-      el('div', { class: 'pref-row' }, el('span', { class: 'hint', text: 'Class preference, click in the order you would accept. Max 4 seats per account.' }), chips),
+      el('div', { class: 'pref-row' }, el('span', { class: 'field-label', text: 'Your class preferences' }), el('span', { class: 'hint', text: 'Pick in order of preference. Up to 4 seats per account.' }), chips),
       el('div', { class: 'search-actions' }, search, note),
     );
     this.noteEl = note;

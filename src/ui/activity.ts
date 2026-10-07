@@ -2,6 +2,8 @@
 // plain messages fall back to text. Filters, day dividers, relative times,
 // unread badge, working indicator and a command line with history.
 import type { ChatKind, ChatMessage } from '../shared/protocol.js';
+import { ACTIVITY_ACTIONS, activityAction } from './activity-actions.js';
+import { commandOutput } from './activity-output.js';
 import { api, withToken } from './api.js';
 import { countdown, el, toast } from './components.js';
 import { fmtDhaka } from './format.js';
@@ -49,7 +51,7 @@ export class Activity {
     this.jump = el('button', { class: 'btn btn-sm ev-jump', type: 'button', hidden: true, onclick: () => { this.tl.scrollTop = this.tl.scrollHeight; this.jump.hidden = true; } }, '↓ Latest');
     this.tl.addEventListener('scroll', () => { if (this.atBottom()) this.jump.hidden = true; });
     const filters = el('div', { class: 'seg', role: 'tablist' }, ...FILTERS.map((f) => el('button', { type: 'button', role: 'tab', class: `seg-btn ${f.key === this.filter ? 'is-on' : ''}`, 'data-f': f.key, onclick: () => this.setFilter(f.key) }, f.label)));
-    const input = el('input', { class: 'input', list: `cmds-${accountId}`, placeholder: 'Type a command, ↑ for history, "help" lists them', autocomplete: 'off',
+    const input = el('input', { class: 'input', list: `cmds-${accountId}`, 'aria-label': 'Railway bot command', placeholder: 'Type a command…', autocomplete: 'off',
       onkeydown: (e) => {
         const ke = e as KeyboardEvent;
         if (ke.key === 'ArrowUp' && this.cmdHistory.length) { ke.preventDefault(); this.cmdIndex = Math.min(this.cmdIndex + 1, this.cmdHistory.length - 1); input.value = this.cmdHistory[this.cmdHistory.length - 1 - this.cmdIndex] ?? ''; }
@@ -58,11 +60,14 @@ export class Activity {
     const datalist = el('datalist', { id: `cmds-${accountId}` }, ...SUGGEST.map((c) => el('option', { value: c })));
     const form = el('form', { class: 'cmdline', onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (!t) return; this.cmdHistory.push(t); this.cmdIndex = -1; void this.send(t); input.value = ''; } }, input, datalist, el('button', { class: 'btn', type: 'submit' }, 'Send'));
     this.details = el('details', { class: 'activity', ontoggle: () => { if (this.details.open) { void this.load(); this.unread = 0; this.summaryBadge.hidden = true; } } },
-      el('summary', {}, el('span', { class: 'ev-title', text: 'Activity' }), this.summaryBadge, el('span', { class: 'muted ev-hint', text: 'what the bot did, newest at the bottom' })),
+      el('summary', {}, el('span', { class: 'ev-title', text: 'Activity' }), this.summaryBadge, el('span', { class: 'muted ev-hint', text: 'Booking updates and account checks' })),
       filters,
       el('div', { class: 'tl-wrap' }, this.tl, this.working, this.jump),
-      el('div', { class: 'quick' }, ...SUGGEST.slice(0, 5).map((c) => el('button', { class: 'chip chip-sm', type: 'button', onclick: () => void this.send(c) }, c))),
+      el('div', { class: 'quick' }, el('span', { class: 'quick-label', text: 'Account actions' }),
+        el('div', { class: 'quick-actions', role: 'group', 'aria-label': 'Account actions' }, ...ACTIVITY_ACTIONS.map((action) => activityAction(action.command, action.label, action.description, (command) => { this.setFilter('all'); return this.send(command); }, action.icon)))),
+      el('div', { class: 'command-label' }, el('label', { for: `command-${accountId}`, text: 'Custom command' }), el('span', { text: '↑ recalls your last command' })),
       form);
+    input.id = `command-${accountId}`;
     this.root = this.details;
     window.setInterval(() => { for (const [node, ts] of this.times) if (node.isConnected) node.textContent = timeAgo(ts); else this.times.delete(node); }, 30_000);
   }
@@ -153,6 +158,7 @@ export class Activity {
   }
 
   private addRow(m: ChatMessage): void {
+    this.tl.querySelector('.ev-empty')?.remove();
     const d = this.dayLabel(m.ts);
     if (d !== this.lastDay) { this.lastDay = d; this.tl.append(el('div', { class: 'ev-day', text: d })); }
     this.tl.append(this.row(m));
@@ -166,7 +172,7 @@ export class Activity {
 
   private row(m: ChatMessage): HTMLElement {
     const kind = this.kindOf(m);
-    const rich = m.event ? this.rich(m) : null;
+    const rich = (m.event ? this.rich(m) : null) ?? commandOutput(m, this.send);
     const glyph = kind === 'success' ? '✓' : kind === 'warn' ? '!' : kind === 'error' ? '×' : kind === 'user' ? '›' : '·';
     const body = el('div', { class: 'ev-body' });
     if (rich) body.append(rich);
@@ -223,7 +229,7 @@ export class Activity {
         const url = str(d['url']);
         const dl = future(d['deadline']);
         return el('div', {}, el('b', { text: 'Booking confirmed, pay with bKash' }),
-          el('div', { class: 'row-actions' }, el('a', { class: 'btn btn-primary btn-sm', href: url, target: '_blank', rel: 'noopener' }, 'Open payment'), el('button', { class: 'btn btn-sm', type: 'button', onclick: () => void navigator.clipboard.writeText(url).then(() => toast('Link copied.')) }, 'Copy link'), dl ? countdown(dl, 'Pay within', 3 * 60_000) : null));
+          el('div', { class: 'row-actions' }, el('a', { class: 'btn btn-primary btn-sm', href: url, target: '_blank', rel: 'noopener' }, 'Pay with bKash'), el('button', { class: 'btn btn-sm', type: 'button', onclick: () => void navigator.clipboard.writeText(url).then(() => toast('Payment link copied.')) }, 'Copy payment link'), dl ? countdown(dl, 'Pay within', 3 * 60_000) : null));
       }
       case 'ticket': {
         const file = str(d['file']);

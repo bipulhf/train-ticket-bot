@@ -2,7 +2,7 @@
 
 ## Visual Theme
 
-Light, paper-warm, spacious. One accent (plum) for primary actions, selection and live state; amber for countdowns that matter; green only for success. No dark mode. Modeled on flight-search products: wide search bar, result rows with price and availability right-aligned, a linear stepper for each booking.
+Near-white canvas, ink-black pill buttons, and solid pastel tiles (sun, lilac, peach, teal, lime) in the spirit of rolematch.sajoki.com. A compact welcome uses large black type and a lilac highlight; three tiles explain planning, opening and payment. The trip planner has a lilac surface. Each booking stage has a named colour and an explicit state label. Flight-search structure: wide search card, result rows with price and seats, linear stepper per booking.
 
 Scene: a bright room at 07:58, phone in hand; or a laptop in the evening. Light surfaces keep SMS-reading and screen-reading in the same brightness range.
 
@@ -12,37 +12,36 @@ OKLCH tokens, all neutrals tinted toward the accent hue (330).
 
 | Token | Value | Use |
 |---|---|---|
-| `--bg` | oklch(0.975 0.006 80) | page background (warm paper) |
-| `--surface` | oklch(0.995 0.003 80) | cards, inputs |
-| `--surface-2` | oklch(0.96 0.008 80) | rails, table headers, quiet panels |
-| `--line` | oklch(0.90 0.01 80) | borders |
-| `--text` | oklch(0.25 0.02 330) | body |
-| `--muted` | oklch(0.52 0.02 330) | secondary text |
-| `--accent` | oklch(0.46 0.14 330) | primary buttons, selection, links |
-| `--accent-weak` | oklch(0.95 0.03 330) | selected backgrounds |
-| `--amber` / `--amber-weak` | oklch(0.70 0.15 70) / oklch(0.96 0.05 80) | countdowns, holds, waiting |
-| `--green` / `--green-weak` | oklch(0.55 0.13 150) / oklch(0.95 0.04 150) | success, seats held, paid |
-| `--red` / `--red-weak` | oklch(0.55 0.18 25) / oklch(0.96 0.04 25) | errors, cancel |
+| `--bg` / `--surface` / `--surface-2` | oklch(0.991 0.003 290) / oklch(0.999 0.001 290) / #f3f3f5 | canvas, cards, quiet fills |
+| `--line` / `--line-strong` | #e4e4e6 / #d7d7da | hairlines, input borders |
+| `--ink` / `--muted` | #16151b / #5a5963 | text, primary buttons, selected states |
+| `--violet` / `--violet-soft` / `--violet-ink` / `--lilac` | #9964e5 / #f1eaff / #6a34ab / #e3d6fe | focus ring, links, armed stage, plan header |
+| `--teal` / `--teal-soft` / `--teal-ink` | #17b6a8 / #d9f6f1 / #00605c | seats held, done steps, on-sale days |
+| `--sun` | #fbe584 | planning guide, release countdown, polling and OTP stages, opening-soon days |
+| `--amber` / `--amber-soft` / `--amber-ink` | #f5ae39 / #fff0d5 / #834b14 | needs-you badges and account attention ring |
+| `--peach` / `--coral` / `--coral-soft` / `--coral-ink` | #fb9167 / #f56f57 / #ffe9e4 / #a52c18 | confirm stage, payment stage, errors, attention dot |
+| `--lime` / `--lime-soft` / `--lime-ink` | #a7db58 / #e8f9d5 / #365f19 | ticket issued |
 
-Strategy: Restrained. Accent under 10 % of the surface.
+Strategy: Full palette. Each color has one named job; ink carries all primary actions so the pastels never compete for the click.
 
 ## Typography
 
-System sans: `-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif`. Tabular numerals for times, prices, countdowns. Scale (rem): 0.75, 0.8125, 0.875 (body), 1, 1.125, 1.375, 1.75. Weights 400, 500, 600. Line-height 1.45 body, 1.2 headings.
+Hanken Grotesk (Google Fonts) for everything, JetBrains Mono for times, prices, seat numbers, countdowns and commands. System sans fallback. Tabular numerals for times, prices and countdowns. Body is 1rem with 1.5 line-height; labels and metadata use 0.8125–0.875rem. Welcome headings are 2.75rem on phones and 3.75rem on desktops. Weights 400, 500, 600 and 700.
 
 ## Spacing and Layout
 
-4 px base. Rhythm: 4, 8, 12, 16, 24, 32, 48. Page max width 1200 px. Desktop: two columns, search and results left (7/12), bookings right (5/12). Phone: tabs "Plan" and "Bookings"; the Bookings tab is default when any job is active.
+4 px base. Rhythm: 4, 8, 12, 16, 24, 32, 48. Page max width 1280 px. Mobile-first breakpoints at 640, 768, 1024 and 1280 px; the navigation centres at 1328 px to retain 24 px side gutters. From 1024 px, search and results use 7/12 of the workspace and bookings use 5/12. Narrower screens use Plan and Bookings tabs; Bookings opens by default when a job is active. The welcome area is hidden on the narrow Bookings view so the next action appears sooner.
 
 ## Components
 
-- Button: 40 px tall (44 px on touch), radius 10 px. Primary (accent fill), secondary (surface + line), quiet (text only), danger (red text). States: hover (darken 6 %), focus ring 3 px accent at 35 %, disabled 50 %, loading (label swaps to progress text).
-- Input/select: 44 px, radius 10 px, line border, focus ring same as button.
-- Chips: 32 px pills; selectable chips show order number when ordered.
-- Stepper: horizontal on desktop, vertical on phone; steps: Armed, Polling, Held, OTP, Confirm, Pay, Ticket. Current step accent, done steps green check, waiting steps muted.
-- Countdown: amber pill with `mm:ss`, flips to red under 60 s.
+- Button: minimum 44 px target. Primary actions use ink pills; account actions use rounded rectangles with labelled SVG icons. Visible keyboard focus, hover, disabled and pending states.
+- Input/select: 52 px, radius 10 px, line border, violet focus ring.
+- Chips: minimum 44 px pills; selected classes show their preference order.
+- Stepper: horizontal on all sizes, with wrapping labels; steps: Armed, Polling, Held, OTP, Confirm, Pay, Ticket. Current step ink with lilac ring, completed steps teal with a dark check, waiting steps muted.
+- Countdown: ink pill with `mm:ss`, switches to a coral warning near its deadline.
 - Result row: train name and number, depart → arrive with duration, then class pills with fare and seat count; clicking a class pill selects train and class.
-- Activity: timeline list (time, text), not chat bubbles; user commands shown muted with a prompt glyph.
+- Activity: timeline with structured milestones, formatted status checks, purchase rows and expandable command help. Paid purchases offer a ticket-fetch action. Account action buttons have descriptive labels and show a pending state while submitting; custom commands retain keyboard history.
+- Next action: OTP entry and payment links precede fare details. Idle accounts explain how to start a booking.
 - Toast: bottom-center, 4 s, for errors and confirmations.
 
 ## Motion

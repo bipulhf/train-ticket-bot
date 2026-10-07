@@ -1,8 +1,44 @@
 # Train Bot
 
-Books Bangladesh Railway e-tickets (eticket.railway.gov.bd) the second they open at 08:00, for one or more of your own accounts, and hands you a bKash link to pay on your phone.
+A self-hosted booking assistant for [Bangladesh Railway](https://eticket.railway.gov.bd/). Plan a journey, schedule the bot for the 08:00 ticket release, then enter your SMS code and pay with bKash on your phone.
 
-How it works: a Node coordinator launches one plain Chromium per account with a small extension loaded. The extension drives the real site UI (so Cloudflare Turnstile and the site's own seat-reservation token chain keep working), reports every API response back, and the coordinator runs the booking state machine and a web UI with one chat panel per account.
+The Node coordinator launches one Chromium browser per railway account. A small extension drives the railway website and reports responses back to the coordinator. The web UI shows your trip plan, booking progress, live countdowns and the next action for each account.
+
+## UI preview
+
+The interface takes its colourful direction from [RoleMatch](https://rolematch.sajoki.com/en): Hanken Grotesk typography, a light canvas, black pill buttons and solid lilac, yellow, coral and mint panels. Booking states keep their labels as well as their colours.
+
+These screenshots show the actual application with fictional accounts and sample responses. Prices, availability, payment links and ticket details are illustrative.
+
+### Desktop booking desk
+
+Plan a trip and follow bookings side by side. Choose stations, a journey date, passengers and classes in preference order, then pick a train or let the bot take the first one with seats.
+
+![Desktop booking desk with a lilac trip planner, train results, booking progress and a yellow OTP panel](docs/screenshots/desktop.png)
+
+### Phone layout
+
+Switch between Plan and Bookings. Active bookings open the Bookings tab by default. The welcome area clears away on that tab, and OTP entry appears before the fare details.
+
+<p>
+  <img src="docs/screenshots/mobile-plan.png" width="340" alt="Phone trip planner with station fields, journey dates and ordered class preferences">
+  <img src="docs/screenshots/mobile-booking.png" width="340" alt="Phone booking progress with four OTP boxes and a live seat-hold countdown">
+</p>
+
+### Payment and ticket
+
+The coral panel puts the bKash payment button and deadline together. After payment, the green ticket panel shows the PNR, seats, order and PDF link.
+
+<p>
+  <img src="docs/screenshots/payment.png" width="380" alt="Coral payment panel showing the bKash link, countdown and fare breakdown">
+  <img src="docs/screenshots/ticket.png" width="380" alt="Green ticket panel showing the PNR, reserved seats and Open ticket PDF button">
+</p>
+
+### Activity and account actions
+
+Activity shows booking milestones and command responses. Use **Check status**, **View purchases**, **View browser**, **Log in again** or **Command guide** for the selected account. Status checks render labelled browser, extension, session and booking details. Purchase history includes a **Get ticket PDF** action for paid orders. The custom command field still accepts the commands below, with Up/Down history navigation.
+
+![Activity panel with a formatted account status response and descriptive account action buttons](docs/screenshots/activity.png)
 
 ## Requirements
 
@@ -17,14 +53,15 @@ How it works: a Node coordinator launches one plain Chromium per account with a 
 npm install
 npm run build
 npm run install-browser          # downloads Chromium into ~/.cache/ms-playwright
+mkdir -p data
 cp config.example.json data/config.json   # edit: accounts, passwords, passengers
 npm start                        # UI on http://127.0.0.1:3000
 ```
 
-Open the UI. Two sides:
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Two sides:
 
 - **Plan a trip** (left, or the Plan tab on a phone): From/To with station autocomplete, date, adults/children, class preference chips clicked in the order you would accept. "Search trains" lists every train on the route with fare and online seats per class; click a fare to pin that train and class. "Your plan" shows the sale-opening countdown, passenger names, which accounts will book, and the schedule button.
-- **Bookings** (right, or the Bookings tab): one card per account with a stepper (Armed, Polling, Seats held, OTP, Confirm, Pay, Ticket). The card always shows the one thing to do next: a 4-digit OTP box, a "Confirm and get bKash link" button, the payment link with a countdown, then the ticket PDF. Activity below is the account's story: rich rows for planned bookings, seats held, OTP, confirmation, payment link and the issued ticket (PNR card with PDF), filters (All, Needs me, Milestones, Errors), day dividers, relative times, an unread badge while collapsed, a live "working" indicator, and a command line with history for power users.
+- **Bookings** (right, or the Bookings tab): select an account to see its progress through Armed, Polling, Seats held, OTP, Confirm, Pay and Ticket. The card puts the next action first: OTP entry, final confirmation, payment or the ticket PDF. Activity below has filters, day dividers, relative times, account actions and a custom command field.
 
 Deep link to prefill a search: `/?from=Dhaka&to=Rajshahi&date=2026-10-18&class=SNIGDHA,S_CHAIR&seats=2`.
 
@@ -52,6 +89,7 @@ browser start|stop|restart
 ## Server / cloud
 
 ```bash
+mkdir -p data
 cp config.example.json data/config.json   # edit
 docker compose up -d --build
 ```
@@ -59,6 +97,37 @@ docker compose up -d --build
 Set `UI_PASSWORD` in `docker-compose.yml`; the UI then asks for it once. Put a TLS reverse proxy in front if the port is public. The browser runs headed inside Xvfb in the container. Profiles, chats, tickets and logs live in `./data`.
 
 Without Docker on a Linux server: install `chromium` and `xvfb`, run `Xvfb :99 -screen 0 1366x900x24 &`, set `"display": ":99"` and `"chromePath": "/usr/bin/chromium"` in the config, and run `npm start` under systemd.
+
+### Ubuntu 24.04 VM with 2 GB RAM and 1 vCPU
+
+[Docker Engine supports Ubuntu 24.04](https://docs.docker.com/engine/install/ubuntu/). The included image supplies Node 24, Chromium and Xvfb, so the VM does not need a desktop environment to start the browser.
+
+This VM size has not been benchmarked with Train Bot. Start with **one railway account**: each additional account launches another Chromium process tree, and the 08:00 polling burst needs CPU time. Check memory use and login behaviour before relying on it for a release. Swap can help avoid memory exhaustion, but active swapping can delay booking actions.
+
+1. Install Docker Engine and the Compose plugin using the official Ubuntu instructions linked above.
+2. On a fresh checkout, create `data/config.json` from `config.example.json` and enter one account's details. Keep `headless` set to `false`; Xvfb provides the browser display inside the container.
+3. Set a private `UI_PASSWORD` in `docker-compose.yml`. For access through an SSH tunnel, change the port mapping to `"127.0.0.1:3000:3000"`.
+4. Start the container and inspect its logs and resource use:
+
+```bash
+docker compose up -d --build
+docker compose logs --tail=100 -f train-bot
+```
+
+In another terminal:
+
+```bash
+docker stats train-bot
+free -h
+```
+
+With the localhost port mapping, connect from your computer:
+
+```bash
+ssh -N -L 3000:127.0.0.1:3000 your-user@your-vm-ip
+```
+
+Then open `http://127.0.0.1:3000` on your computer. Check that the account reports a connected extension and a valid railway login, then try a train search. If Cloudflare asks for a human verification click, you need access to the actual browser through a remote desktop; **View browser** provides a screenshot only. Railway availability, rate limits and verification can still prevent a booking even when the VM runs the app.
 
 ## Configuration (`data/config.json`)
 
@@ -77,7 +146,16 @@ Without Docker on a Linux server: install `chromium` and `xvfb`, run `Xvfb :99 -
 
 Passwords are stored in plain text in this file. Keep the data directory private.
 
-## Layout
+## Development
+
+```bash
+npm run typecheck   # check server, extension and UI TypeScript
+npm run build       # compile the server and bundle the extension and UI
+```
+
+UI source lives in `src/ui/`, with the static shell and styles in `ui/`. Rebuild after editing TypeScript; the server serves CSS and HTML directly. The generated `ui/app.js`, extension bundles and `dist/` are ignored by Git.
+
+## Project layout
 
 ```
 src/ext/      extension: background (hub socket, tab routing, payment-URL capture), bridge (isolated world), page (main world: API tap + booking actions)
@@ -85,6 +163,7 @@ src/server/   coordinator: config, browser launcher, hub, rail client, seat pick
 src/ui/       web UI
 ext/          static manifest and rules + built scripts
 ui/           static HTML + built app
+docs/screenshots/  desktop, mobile, payment, ticket and activity UI previews
 ```
 
 `npm run build` compiles the server to `dist/` and bundles extension and UI with esbuild.
