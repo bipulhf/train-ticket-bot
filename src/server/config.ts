@@ -1,4 +1,5 @@
 // Configuration file handling (data/config.json by default).
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Passenger } from '../shared/protocol.js';
@@ -28,6 +29,12 @@ export interface AppConfig {
   pollIntervalMs: number;
   prepareBeforeMs: number;
   watchIntervalMs: number;
+  ntfyServer: string;
+  /** Empty turns phone alerts off. Anyone who knows the topic can read the alerts. */
+  ntfyTopic: string;
+  ntfyToken: string;
+  /** Put the one-time bKash link in the push; only safe on a private ntfy server. */
+  ntfyPaymentLink: boolean;
   accounts: AccountConfig[];
 }
 
@@ -47,6 +54,10 @@ export const DEFAULT_CONFIG: AppConfig = {
   pollIntervalMs: 500,
   prepareBeforeMs: 5 * 60 * 1000,
   watchIntervalMs: 5 * 60 * 1000,
+  ntfyServer: 'https://ntfy.sh',
+  ntfyTopic: '',
+  ntfyToken: '',
+  ntfyPaymentLink: false,
   accounts: [],
 };
 
@@ -98,7 +109,7 @@ export function loadConfig(): AppConfig {
   }
   const accounts = Array.isArray(raw['accounts']) ? (raw['accounts'] as unknown[]).map(normaliseAccount).filter((a): a is AccountConfig => a !== null) : [];
   const env = process.env;
-  return {
+  const cfg: AppConfig = {
     uiHost: env['UI_HOST'] ?? asString(raw['uiHost'], DEFAULT_CONFIG.uiHost),
     uiPort: Number(env['UI_PORT'] ?? asNumber(raw['uiPort'], DEFAULT_CONFIG.uiPort)),
     uiPassword: env['UI_PASSWORD'] ?? asString(raw['uiPassword'], ''),
@@ -114,8 +125,18 @@ export function loadConfig(): AppConfig {
     pollIntervalMs: asNumber(raw['pollIntervalMs'], DEFAULT_CONFIG.pollIntervalMs),
     prepareBeforeMs: asNumber(raw['prepareBeforeMs'], DEFAULT_CONFIG.prepareBeforeMs),
     watchIntervalMs: Math.max(60_000, asNumber(raw['watchIntervalMs'], DEFAULT_CONFIG.watchIntervalMs)),
+    ntfyServer: asString(raw['ntfyServer'], DEFAULT_CONFIG.ntfyServer),
+    ntfyTopic: asString(raw['ntfyTopic'], ''),
+    ntfyToken: asString(raw['ntfyToken'], ''),
+    ntfyPaymentLink: asBool(raw['ntfyPaymentLink'], false),
     accounts,
   };
+  // First run with this option: pick a hard-to-guess topic. Set "" in the file to turn alerts off.
+  if (raw['ntfyTopic'] === undefined) {
+    cfg.ntfyTopic = `trainbot-${crypto.randomBytes(12).toString('hex')}`;
+    saveConfig(cfg);
+  }
+  return cfg;
 }
 
 export function saveConfig(cfg: AppConfig): void {

@@ -9,6 +9,7 @@ import { normaliseAccount, saveConfig, type AccountConfig, type AppConfig } from
 import { Hub } from './hub.js';
 import { BookingJob } from './job.js';
 import { logger } from './log.js';
+import { Notifier, pushFor } from './notify.js';
 import { RailClient, SITE } from './rail.js';
 import type { Store } from './store.js';
 
@@ -27,6 +28,7 @@ interface SessionInfo { loggedIn: boolean; tokenExp: number | null; displayName:
 export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
   readonly hub: Hub;
   readonly browsers: BrowserManager;
+  readonly notifier: Notifier;
   private readonly rails = new Map<string, RailClient>();
   private readonly sessions = new Map<string, SessionInfo>();
   private readonly jobs = new Map<string, BookingJob>();
@@ -37,6 +39,7 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
     super();
     this.hub = new Hub(cfg.hubHost, cfg.hubPort, cfg.logApi ? store.logsDir : null);
     this.browsers = new BrowserManager(cfg, `${store.rootDir}/profiles`);
+    this.notifier = new Notifier(cfg);
     this.hub.on('connected', (id) => { this.browsers.markUp(id); void this.refreshSession(id); });
     this.hub.on('disconnected', () => this.pushState());
     this.hub.on('event', (id, name, data) => {
@@ -151,7 +154,7 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
     const r = await rail.login(acc.mobile, acc.password);
     if (r.ok) { this.say(id, 'Logged in.', undefined, undefined, { type: 'login.ok', data: { mobile: acc.mobile } }, 'success'); await this.refreshSession(id); return true; }
     if (r.turnstilePending) {
-      this.say(id, 'Cloudflare wants a human click. Click "Verify you are human" in the browser window; I will wait up to 3 minutes.');
+      this.say(id, 'Cloudflare wants a human click. Click "Verify you are human" in the browser window; I will wait up to 3 minutes.', undefined, undefined, { type: 'login.click', data: {} }, 'warn');
       const end = Date.now() + 180_000;
       while (Date.now() < end) {
         await sleep(3000);
@@ -172,6 +175,10 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
     if (event) msg.event = event;
     this.store.appendChat(msg);
     this.emit('chat', msg);
+    if (event) {
+      const push = pushFor(event.type, event.data ?? {}, this.account(accountId)?.label ?? accountId, this.jobs.get(accountId)?.view ?? null, this.cfg);
+      if (push) void this.notifier.send(push);
+    }
   }
 
   pushState(): void { this.emit('state'); }
@@ -193,6 +200,11 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
       case 'error': this.say(id, cmd.message); return;
       case 'help': this.say(id, HELP); return;
       case 'status': this.say(id, this.statusText(acc)); return;
+      case 'notify': {
+        const ok = await this.notifier.send({ title: `${acc.label}: test alert`, message: 'Phone alerts from the train bot work.', priority: 4, tags: ['bell'] });
+        this.say(id, ok ? `Test push sent to ${this.notifier.describe()}. Subscribe to that topic in the ntfy app if it did not arrive.` : `Push failed; phone alerts are ${this.notifier.describe()}. See the server log.`);
+        return;
+      }
       case 'otp':
         if (!job || !job.provideOtp(cmd.code)) this.say(id, 'Nothing is waiting for an OTP right now.');
         return;
@@ -305,6 +317,7 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
       `Browser ${this.browsers.status(acc.id)}, extension ${this.hub.isConnected(acc.id) ? 'connected' : 'not connected'}.`,
       s ? `Session: ${s.loggedIn ? `logged in as ${s.displayName ?? acc.mobile}, token valid until ${s.tokenExp ? formatDhaka(s.tokenExp) : '?'}` : 'not logged in'}.` : 'Session: unknown.',
       job ? `Job ${job.id}: ${job.state} ${job.note}${job.reserved.length ? `, seats ${job.reserved.join(', ')}` : ''}` : 'No job.',
+      `Phone alerts: ${this.notifier.describe()}.`,
       `Server time ${formatDhaka(now())} (offset ${getServerOffsetMs()} ms).`,
     ];
     return lines.join('\n');

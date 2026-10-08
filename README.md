@@ -70,7 +70,7 @@ Deep link to prefill a search: `/?from=Dhaka&to=Rajshahi&date=2026-10-18&class=S
 ```
 book from=Dhaka to=Rajshahi date=18-Oct-2026 class=SNIGDHA,S_CHAIR seats=2 [train="SILK CITY"] [names="A,B"] [child=0] [autogo] [now] [watch]
 search from=Dhaka to=Joydebpur date=09-Oct-2026 class=S_CHAIR
-otp 1234      go      resend      cancel      status      login      screenshot      history      ticket <orderId>
+otp 1234      go      resend      cancel      status      notify      login      screenshot      history      ticket <orderId>
 browser start|stop|restart
 ```
 
@@ -79,6 +79,12 @@ browser start|stop|restart
 `now` books immediately (date already open). `autogo` skips the `go` confirmation.
 
 `watch` is for trains that are already sold out. The bot searches every 5 minutes from now until the end of the journey day. When a seat in one of your classes frees up, it holds it and continues exactly like a normal booking: OTP, `go`, bKash link. If you do not answer before the 5-minute hold runs out, it goes back to watching; after three unanswered holds it stops. In the plan form this is the "Keep checking every 5 minutes" switch.
+
+### Alerts
+
+Phone: install the ntfy app (Android or iPhone) and subscribe to the topic shown by `status`. The bot picks a random topic on first start and saves it as `ntfyTopic`. It pushes when you are needed (OTP, `go`, bKash link, Cloudflare click) at urgent priority, plus failures and issued tickets. `notify` sends a test push. Anyone who knows the topic can read the alerts, so keep it private. The bKash link stays out of the push unless you set `ntfyPaymentLink` (use that only with your own ntfy server).
+
+Desktop: with the UI open in a background tab, the same moments beep, blink the tab title and show a system notification. Click anywhere in the UI once after opening it, so the browser allows sound and asks for notification permission.
 
 ## Things the site enforces (learned the hard way)
 
@@ -144,6 +150,10 @@ Then open `http://127.0.0.1:3000` on your computer. Check that the account repor
 | `logApi` | write redacted API traffic to `data/logs/api-<account>.jsonl` |
 | `pollIntervalMs` | search poll interval during the opening burst |
 | `prepareBeforeMs` | how early before 08:00 to log in and open the search page; defaults to `300000`, or 5 minutes |
+| `ntfyServer` | ntfy server for phone alerts; defaults to `https://ntfy.sh` |
+| `ntfyTopic` | ntfy topic; a random one is written on first start, `""` turns phone alerts off |
+| `ntfyToken` | access token for a private ntfy server (optional) |
+| `ntfyPaymentLink` | put the one-time bKash link in the push so a tap opens it; keep `false` on public ntfy.sh |
 | `watchIntervalMs` | how often a `watch` job searches; defaults to `300000`, or 5 minutes, minimum 1 minute |
 | `accounts[]` | `id`, `label`, `mobile`, `password`, `bkashWallet`, `passengers[{name,type}]` |
 

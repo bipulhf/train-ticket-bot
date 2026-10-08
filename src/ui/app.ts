@@ -1,6 +1,7 @@
 // Web UI entry: auth, live state over WebSocket, two columns (Plan, Bookings),
 // tabs on narrow screens, next-opening countdown.
 import type { UiPush, UiState } from '../shared/protocol.js';
+import { alertFor, initAlerts } from './alerts.js';
 import { api, setToken, token } from './api.js';
 import { BookingsColumn } from './bookings.js';
 import { el, fmtRemaining } from './components.js';
@@ -68,7 +69,10 @@ function connectWs(): void {
   ws.onmessage = (ev) => {
     const msg = JSON.parse(String(ev.data)) as UiPush;
     if (msg.type === 'state') applyState(msg.state);
-    else if (msg.type === 'chat') bookings.appendEvent(msg.message);
+    else if (msg.type === 'chat') {
+      bookings.appendEvent(msg.message);
+      alertFor(msg.message, state?.accounts.find((a) => a.id === msg.message.accountId)?.label ?? msg.message.accountId);
+    }
   };
 }
 
@@ -80,6 +84,7 @@ async function boot(): Promise<void> {
   plan = new PlanColumn(planRoot, () => showTab('bookings'));
   try { applyState(await api<UiState>('/api/state')); } catch (e) { if ((e as { status?: number }).status === 401) askPassword(); return; }
   showTab(bookings.hasActive() ? 'bookings' : 'plan');
+  initAlerts();
   connectWs();
   tickClock();
   setInterval(tickClock, 1000);

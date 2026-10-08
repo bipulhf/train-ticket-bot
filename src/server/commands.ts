@@ -23,6 +23,7 @@ export type Command =
   | { kind: 'go' }
   | { kind: 'cancel' }
   | { kind: 'status' }
+  | { kind: 'notify' }
   | { kind: 'login' }
   | { kind: 'screenshot' }
   | { kind: 'history' }
@@ -43,6 +44,7 @@ export const HELP = [
   'resend        resend the booking OTP',
   'cancel        cancel the current job',
   'status        job and session status',
+  'notify        send a test alert to your phone (ntfy)',
   'login         log in again (uses saved password)',
   'screenshot    picture of the browser window',
   'history       recent purchases',
@@ -85,6 +87,7 @@ export function parseCommand(text: string): Command {
     case 'go': case 'confirm': case 'yes': return { kind: 'go' };
     case 'cancel': case 'stop': return { kind: 'cancel' };
     case 'status': return { kind: 'status' };
+    case 'notify': return { kind: 'notify' };
     case 'login': return { kind: 'login' };
     case 'screenshot': case 'shot': return { kind: 'screenshot' };
     case 'history': return { kind: 'history' };
