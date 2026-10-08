@@ -1,11 +1,12 @@
-// Activity: the story of one account. Structured events render as rich rows;
-// plain messages fall back to text. Filters, day dividers, relative times,
-// unread badge, working indicator and a command line with history.
+// Activity: the story of one account, one collapsible section per booking
+// (from "job.created" to its outcome) and for account chatter in between. Structured events render as
+// rich rows; plain messages fall back to text. Filters, day dividers, relative
+// times, unread badge, working indicator and a command line with history.
 import type { ChatKind, ChatMessage } from '../shared/protocol.js';
 import { ACTIVITY_ACTIONS, activityAction } from './activity-actions.js';
 import { commandOutput } from './activity-output.js';
 import { api, withToken } from './api.js';
-import { countdown, el, toast } from './components.js';
+import { countdown, el, pill, toast } from './components.js';
 import { fmtDhaka } from './format.js';
 
 type Filter = 'all' | 'needs' | 'milestones' | 'errors';
@@ -31,6 +32,20 @@ const str = (v: unknown): string => (v === undefined || v === null ? '' : String
 const arr = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+const OUTCOMES = new Set(['ticket', 'job.failed', 'job.cancelled']);
+
+/** One booking's messages; `start` is its job.created message, null for account messages outside a booking. */
+interface Session {
+  start: ChatMessage | null;
+  ended: boolean;
+  msgs: ChatMessage[];
+  root: HTMLDetailsElement | null;
+  head: HTMLElement;
+  body: HTMLElement;
+  rendered: boolean;
+  lastDay: string | null;
+}
+
 export class Activity {
   readonly root: HTMLElement;
   private readonly tl = el('div', { class: 'timeline' });
@@ -42,7 +57,7 @@ export class Activity {
   private filter: Filter = 'all';
   private loaded = false;
   private unread = 0;
-  private shown = 0;
+  private sessions: Session[] = [];
   private readonly times = new Map<HTMLElement, number>();
   private readonly cmdHistory: string[] = [];
   private cmdIndex = -1;
@@ -83,7 +98,19 @@ export class Activity {
     this.all.push(m);
     if (!this.loaded) return;
     const wasBottom = this.atBottom();
-    if (this.matches(m)) { this.addRow(m); this.shown++; }
+    const prev = this.sessions[this.sessions.length - 1];
+    let s = prev;
+    if (!s || this.startsSession(s, m)) {
+      if (prev?.root) { prev.root.open = false; this.paintHead(prev, false); }
+      s = this.newSession(m);
+      this.sessions.push(s);
+    }
+    this.addTo(s, m);
+    if (this.matches(m)) {
+      if (!s.root) this.mount(s, true);
+      else if (s.rendered) this.addRow(s, m);
+    }
+    if (s.root) this.paintHead(s, true);
     if (wasBottom) this.toBottom(); else this.jump.hidden = false;
     if (!this.details.open && m.from === 'bot') { this.unread++; this.summaryBadge.textContent = `${this.unread} new`; this.summaryBadge.hidden = false; }
   }
@@ -125,15 +152,14 @@ export class Activity {
   private rebuild(): void {
     this.tl.innerHTML = '';
     this.times.clear();
-    const list = this.all.filter((m) => this.matches(m));
-    const start = Math.max(0, list.length - 60);
-    if (start > 0) {
-      const earlier = el('button', { class: 'btn btn-quiet btn-sm ev-earlier', type: 'button', onclick: () => { earlier.remove(); this.renderList(list.slice(0, start), true); } }, `Show ${start} earlier`);
-      this.tl.append(earlier);
+    this.sessions = [];
+    for (const m of this.all) {
+      if (this.startsSession(this.sessions[this.sessions.length - 1], m)) this.sessions.push(this.newSession(m));
+      this.addTo(this.sessions[this.sessions.length - 1]!, m);
     }
-    this.renderList(list.slice(start), false);
-    this.shown = list.length - start;
-    if (list.length === 0) this.tl.append(el('div', { class: 'ev-empty', text: this.filter === 'all' ? 'Nothing yet. Plan a trip and the story starts here.' : 'Nothing in this filter.' }));
+    const visible = this.sessions.filter((s) => s.msgs.some((m) => this.matches(m)));
+    visible.forEach((s, i) => this.mount(s, i === visible.length - 1));
+    if (visible.length === 0) this.tl.append(el('div', { class: 'ev-empty', text: this.filter === 'all' ? 'Nothing yet. Plan a trip and the story starts here.' : 'Nothing in this filter.' }));
     this.toBottom();
   }
 
@@ -142,26 +168,55 @@ export class Activity {
     go(); requestAnimationFrame(go); setTimeout(go, 150);
   }
 
-  private lastDay: string | null = null;
-  private renderList(list: ChatMessage[], prepend: boolean): void {
-    if (prepend) {
-      const frag = document.createDocumentFragment();
-      let day: string | null = null;
-      for (const m of list) { const d = this.dayLabel(m.ts); if (d !== day) { day = d; frag.append(el('div', { class: 'ev-day', text: d })); } frag.append(this.row(m)); }
-      const firstDay = this.tl.querySelector('.ev-day');
-      if (firstDay && day === firstDay.textContent) firstDay.remove();
-      this.tl.prepend(frag);
-      return;
-    }
-    this.lastDay = null;
-    for (const m of list) this.addRow(m);
+  /** A booking starts a section; so does the first account message after a booking's outcome. */
+  private startsSession(last: Session | undefined, m: ChatMessage): boolean {
+    return !last || m.event?.type === 'job.created' || last.ended;
   }
 
-  private addRow(m: ChatMessage): void {
+  private addTo(s: Session, m: ChatMessage): void {
+    s.msgs.push(m);
+    if (s.start && OUTCOMES.has(m.event?.type ?? '')) s.ended = true;
+  }
+
+  private newSession(first: ChatMessage): Session {
+    return { start: first.event?.type === 'job.created' ? first : null, ended: false, msgs: [], root: null, head: el('summary', { class: 'ev-session-head' }), body: el('div', { class: 'ev-session-body' }), rendered: false, lastDay: null };
+  }
+
+  /** Add a session to the timeline; rows render on first open. */
+  private mount(s: Session, open: boolean): void {
     this.tl.querySelector('.ev-empty')?.remove();
+    const root = el('details', { class: 'ev-session', ontoggle: () => { if (root.open && !s.rendered) this.renderSession(s); } }, s.head, s.body);
+    s.root = root;
+    this.paintHead(s, s === this.sessions[this.sessions.length - 1]);
+    this.tl.append(root);
+    if (open) { this.renderSession(s); root.open = true; }
+  }
+
+  private renderSession(s: Session): void {
+    s.body.innerHTML = '';
+    s.lastDay = null;
+    for (const m of s.msgs) if (this.matches(m)) this.addRow(s, m);
+    s.rendered = true;
+  }
+
+  private paintHead(s: Session, isLast: boolean): void {
+    const d = s.start?.event?.data ?? {};
+    const types = new Set(s.msgs.map((m) => m.event?.type));
+    const outcome: [string, '' | 'ok' | 'bad' | 'accent'] | null = !s.start ? null
+      : types.has('ticket') ? ['Ticket issued', 'ok'] : types.has('job.failed') ? ['Failed', 'bad'] : types.has('job.cancelled') ? ['Cancelled', '']
+      : isLast ? ['In progress', 'accent'] : ['Ended', ''];
+    const first = s.msgs[0]?.ts ?? Date.now();
+    const count = s.msgs.filter((m) => this.matches(m)).length;
+    s.head.replaceChildren(
+      el('span', { class: 'ev-session-title' }, el('b', { text: s.start ? `${str(d['from'])} → ${str(d['to'])}` : 'Account activity' }), s.start ? el('span', { class: 'muted', text: ` · ${str(d['date'])}` }) : null),
+      ...(outcome ? [pill(outcome[0], outcome[1])] : []),
+      el('span', { class: 'ev-session-meta', text: `${this.dayLabel(first)}, ${new Date(first).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${count} update${count === 1 ? '' : 's'}` }));
+  }
+
+  private addRow(s: Session, m: ChatMessage): void {
     const d = this.dayLabel(m.ts);
-    if (d !== this.lastDay) { this.lastDay = d; this.tl.append(el('div', { class: 'ev-day', text: d })); }
-    this.tl.append(this.row(m));
+    if (d !== s.lastDay) { s.lastDay = d; s.body.append(el('div', { class: 'ev-day', text: d })); }
+    s.body.append(this.row(m));
   }
 
   private dayLabel(ts: number): string {

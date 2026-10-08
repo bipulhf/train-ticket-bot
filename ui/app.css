@@ -346,9 +346,16 @@ body:has(.col-bookings.is-active) .layout { padding-top: 1.5rem; }
 .ev-card-title { font-size: 1rem; }
 .ev-meta { color: var(--muted); font-size: 0.8125rem; }
 .event time { grid-column: 2; color: var(--muted); font-size: 0.6875rem; white-space: nowrap; }
-.ev-earlier { justify-self: center; margin: 4px 0; }
 .ev-jump { position: absolute; right: 20px; bottom: 10px; box-shadow: var(--shadow); background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
-.event.ev-job-created { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; border-radius: 0; }
+.ev-session { border-bottom: 1px solid var(--line); }
+.ev-session:last-child { border-bottom: 0; }
+.ev-session-head { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.625rem; min-height: 2.75rem; padding: 0.625rem 0; }
+.ev-session-head::-webkit-details-marker { display: none; }
+.ev-session-head::before { content: "›"; display: inline-block; width: 1rem; color: var(--muted); font-weight: 700; transition: transform var(--t) var(--ease); }
+.ev-session[open] > .ev-session-head::before { transform: rotate(90deg); }
+.ev-session-title { font-size: 0.9375rem; }
+.ev-session-meta { margin-left: auto; color: var(--muted); font-size: 0.75rem; }
+.ev-session-body { display: grid; gap: 2px; padding-bottom: 0.5rem; }
 .quick { display: grid; gap: 0.75rem; padding: 1rem 1.25rem; border-top: 1px solid var(--line); background: color-mix(in oklab, var(--violet-soft) 35%, var(--surface)); }
 .quick-label, .command-label label { font-size: 0.8125rem; font-weight: 700; }
 .quick-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
