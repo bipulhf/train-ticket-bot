@@ -74,7 +74,7 @@ otp 1234      go      resend      cancel      status      login      screenshot 
 browser start|stop|restart
 ```
 
-`book` schedules the job: 1 minute before 08:00 BST, at 07:59 (ten days before the journey), the bot logs out, logs in again with the saved password, opens the search page and arms itself; 3 seconds before opening it polls the search API every 500 ms. The moment the train shows online seats in the first class you listed that has any, it clicks BOOK NOW, picks seats (adjacent first, same row second, any seat third), reserves them one by one, clicks CONTINUE PURCHASE and asks you for the SMS OTP in the chat. After the OTP it fills passenger names and shows the fare. Reply `go` and it confirms the booking and posts a one-time bKash link. Pay on your phone within 15 minutes. The bot polls your purchase history, downloads the PDF and posts it in the chat.
+`book` schedules the job: 5 minutes before 08:00 BST, at 07:55 (ten days before the journey), the bot logs out, logs in again with the saved password, opens the search page and arms itself; 3 seconds before opening it polls the search API every 500 ms. The moment the train shows online seats in the first class you listed that has any, it clicks BOOK NOW, picks seats (adjacent first, same row second, any seat third), reserves them one by one, clicks CONTINUE PURCHASE and asks you for the SMS OTP in the chat. After the OTP it fills passenger names and shows the fare. Reply `go` and it confirms the booking and posts a one-time bKash link. Pay on your phone within 15 minutes. The bot polls your purchase history, downloads the PDF and posts it in the chat.
 
 `now` books immediately (date already open). `autogo` skips the `go` confirmation.
 
@@ -141,7 +141,7 @@ Then open `http://127.0.0.1:3000` on your computer. Check that the account repor
 | `display` | X display for the browser (env `DISPLAY`) |
 | `logApi` | write redacted API traffic to `data/logs/api-<account>.jsonl` |
 | `pollIntervalMs` | search poll interval during the opening burst |
-| `prepareBeforeMs` | how early before 08:00 to log in and open the search page; defaults to `60000`, or 1 minute |
+| `prepareBeforeMs` | how early before 08:00 to log in and open the search page; defaults to `300000`, or 5 minutes |
 | `accounts[]` | `id`, `label`, `mobile`, `password`, `bkashWallet`, `passengers[{name,type}]` |
 
 Passwords are stored in plain text in this file. Keep the data directory private.
