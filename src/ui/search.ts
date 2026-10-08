@@ -264,7 +264,7 @@ export class PlanColumn {
     );
     this.accountLabel.textContent = `Book with (each account books ${total} seat${total > 1 ? 's' : ''} on its own)`;
     this.accountPicks.replaceChildren(...picks.childNodes);
-    this.planActions.replaceChildren(cta, el('span', { class: 'note', text: isOpen ? 'Runs immediately through each selected account.' : 'The bot logs in 2 minutes before and starts polling 3 seconds before opening.' }));
+    this.planActions.replaceChildren(cta, el('span', { class: 'note', text: isOpen ? 'Runs immediately through each selected account.' : 'The bot logs out, logs in again 1 minute before and starts polling 3 seconds before opening.' }));
   }
 
   private async schedule(): Promise<void> {

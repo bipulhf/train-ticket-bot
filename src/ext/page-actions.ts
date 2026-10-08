@@ -291,6 +291,14 @@ export async function tripDetails(a: TripDetailsArgs): Promise<{ ok: boolean; or
   };
 }
 
+/** Drop the stored session the way the site's own logout does. */
+export function logout(): SimpleResult {
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  sessionStorage.removeItem('atk');
+  return { ok: true };
+}
+
 export async function checkSession(): Promise<{ ok: boolean; status: number }> {
   if (!localStorage.getItem('token')) return { ok: false, status: 0 };
   const r = await apiGet<Json>('/auth/profile');

@@ -146,7 +146,9 @@ export class BookingJob {
   }
 
   private async prepare(): Promise<void> {
-    const okLogin = await this.ctx.ensureLoggedIn(Math.max(now(), this.view.openAt) + 30 * 60_000);
+    // Planned bookings always start from a fresh login, even if a session exists.
+    const planned = this.view.openAt > this.view.createdAt;
+    const okLogin = await this.ctx.ensureLoggedIn(Math.max(now(), this.view.openAt) + 30 * 60_000, planned);
     if (!okLogin) throw new Error('not logged in');
     const hist = await this.ctx.rail.purchaseHistory().catch(() => ({ ok: false, orders: [] }));
     this.knownOrders = new Set(hist.orders.map((o) => o.orderId));

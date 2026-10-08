@@ -49,6 +49,14 @@ export class RailClient {
     return this.page<LoginResult>('login', { mobile, password }, 70000);
   }
 
+  /** Clear the session and reload the login page so the next login starts clean. */
+  async logout(): Promise<void> {
+    await this.page<SimpleResult>('logout', undefined, 8000);
+    await this.navigate(`${SITE}/login`);
+    await sleep(1500);
+    await this.waitForPage('login', 20000);
+  }
+
   search(from: string, to: string, date: string, cls: string): Promise<SearchResult> {
     return this.page<SearchResult>('search', { from, to, date, cls }, 15000);
   }

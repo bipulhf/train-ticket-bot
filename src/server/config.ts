@@ -44,7 +44,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   logApi: false,
   devTools: false,
   pollIntervalMs: 500,
-  prepareBeforeMs: 2 * 60 * 1000,
+  prepareBeforeMs: 60 * 1000,
   accounts: [],
 };
 

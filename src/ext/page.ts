@@ -14,6 +14,7 @@ interface Envelope { [PAGE_TAG]?: true; dir?: string; id?: string; action?: stri
 const actions: Record<string, (args: never) => unknown | Promise<unknown>> = {
   state: () => act.pageState(),
   login: (a: LoginArgs) => act.login(a),
+  logout: () => act.logout(),
   search: (a: SearchArgs) => act.search(a),
   openSearch: (a: OpenSearchArgs) => act.openSearch(a),
   bookNow: (a: BookNowArgs) => act.bookNow(a),

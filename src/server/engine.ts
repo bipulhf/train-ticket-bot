@@ -141,6 +141,10 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
       this.say(id, 'Saved session was rejected by the server, logging in again.');
     }
     if (!acc.password) { this.say(id, 'No password saved for this account; log in manually in the browser window.'); return false; }
+    if (force && st.loggedIn) {
+      this.say(id, 'Logging out first.');
+      await rail.logout();
+    }
     this.say(id, 'Logging in.');
     const r = await rail.login(acc.mobile, acc.password);
     if (r.ok) { this.say(id, 'Logged in.', undefined, undefined, { type: 'login.ok', data: { mobile: acc.mobile } }, 'success'); await this.refreshSession(id); return true; }
