@@ -82,7 +82,7 @@ browser start|stop|restart
 
 ### Alerts
 
-Phone: install the ntfy app (Android or iPhone) and subscribe to the topic shown by `status`. The bot picks a random topic on first start and saves it as `ntfyTopic`. It pushes when you are needed (OTP, `go`, bKash link, Cloudflare click) at urgent priority, plus failures and issued tickets. `notify` sends a test push. Anyone who knows the topic can read the alerts, so keep it private. The bKash link stays out of the push unless you set `ntfyPaymentLink` (use that only with your own ntfy server).
+Phone: each account has its own ntfy topic, so each person only gets alerts for their own account. Install the ntfy app (Android or iPhone) and subscribe to the topic that `status` shows in that account's chat; several phones can subscribe to the same topic, and one phone can subscribe to several accounts. The bot names each topic after the account, like `trainbot_bipul`, and saves it as `ntfyTopic`; change it to something harder to guess if you want. It pushes when you are needed (OTP, `go`, bKash link, Cloudflare click) at urgent priority, plus failures and issued tickets. `notify` sends a test push. Anyone who knows the topic can read the alerts, and a name-based topic is easy to guess on the public ntfy.sh. The bKash link stays out of the push unless you set `ntfyPaymentLink` (use that only with your own ntfy server).
 
 Desktop: with the UI open in a background tab, the same moments beep, blink the tab title and show a system notification. Click anywhere in the UI once after opening it, so the browser allows sound and asks for notification permission.
 
@@ -151,11 +151,10 @@ Then open `http://127.0.0.1:3000` on your computer. Check that the account repor
 | `pollIntervalMs` | search poll interval during the opening burst |
 | `prepareBeforeMs` | how early before 08:00 to log in and open the search page; defaults to `300000`, or 5 minutes |
 | `ntfyServer` | ntfy server for phone alerts; defaults to `https://ntfy.sh` |
-| `ntfyTopic` | ntfy topic; a random one is written on first start, `""` turns phone alerts off |
 | `ntfyToken` | access token for a private ntfy server (optional) |
 | `ntfyPaymentLink` | put the one-time bKash link in the push so a tap opens it; keep `false` on public ntfy.sh |
 | `watchIntervalMs` | how often a `watch` job searches; defaults to `300000`, or 5 minutes, minimum 1 minute |
-| `accounts[]` | `id`, `label`, `mobile`, `password`, `bkashWallet`, `passengers[{name,type}]` |
+| `accounts[]` | `id`, `label`, `mobile`, `password`, `bkashWallet`, `passengers[{name,type}]`, `ntfyTopic` (written on first start as `trainbot_<label>`, e.g. `trainbot_bipul`; `""` turns that account's phone alerts off) |
 
 Passwords are stored in plain text in this file. Keep the data directory private.
 

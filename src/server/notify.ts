@@ -48,20 +48,19 @@ export function pushFor(type: string, data: Record<string, unknown>, label: stri
 export class Notifier {
   constructor(private readonly cfg: AppConfig) {}
 
-  get enabled(): boolean { return !!this.cfg.ntfyTopic; }
-
-  describe(): string {
-    return this.enabled ? `ntfy topic "${this.cfg.ntfyTopic}" on ${this.cfg.ntfyServer}` : 'off (ntfyTopic is empty)';
+  describe(topic: string): string {
+    return topic ? `ntfy topic "${topic}" on ${this.cfg.ntfyServer}` : 'off (this account has no ntfyTopic)';
   }
 
-  async send(p: Push): Promise<boolean> {
-    if (!this.enabled) return false;
+  /** Send to one account's topic; false when the topic is empty or the server refused. */
+  async send(topic: string, p: Push): Promise<boolean> {
+    if (!topic) return false;
     const headers: Record<string, string> = { 'content-type': 'application/json' };
     if (this.cfg.ntfyToken) headers['authorization'] = `Bearer ${this.cfg.ntfyToken}`;
     try {
       const res = await fetch(this.cfg.ntfyServer.replace(/\/+$/, ''), {
         method: 'POST', headers, signal: AbortSignal.timeout(10_000),
-        body: JSON.stringify({ topic: this.cfg.ntfyTopic, ...p }),
+        body: JSON.stringify({ topic, ...p }),
       });
       if (!res.ok) log.warn(`push rejected: HTTP ${res.status}`);
       return res.ok;

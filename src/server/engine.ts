@@ -5,7 +5,7 @@ import type { AccountView, ChatKind, ChatMessage, JobSpec, JobView, UiState } fr
 import { BrowserManager } from './browser.js';
 import { formatDhaka, getServerOffsetMs, now, saleOpenAt, sleep } from './clock.js';
 import { HELP, parseCommand, type BookCommand, type Command } from './commands.js';
-import { normaliseAccount, saveConfig, type AccountConfig, type AppConfig } from './config.js';
+import { dedupeTopics, normaliseAccount, saveConfig, type AccountConfig, type AppConfig } from './config.js';
 import { Hub } from './hub.js';
 import { BookingJob } from './job.js';
 import { logger } from './log.js';
@@ -104,9 +104,11 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
     if (!acc) throw new Error('mobile is required');
     if (this.cfg.accounts.some((a) => a.id === acc.id || a.mobile === acc.mobile)) throw new Error('account already exists');
     this.cfg.accounts.push(acc);
+    dedupeTopics(this.cfg.accounts);
     saveConfig(this.cfg);
     this.startBrowser(acc);
     this.pushState();
+    if (acc.ntfyTopic) this.say(acc.id, `Phone alerts for ${acc.label}: install the ntfy app and subscribe to topic "${acc.ntfyTopic}" (server ${this.cfg.ntfyServer}).`);
     return acc;
   }
 
@@ -176,8 +178,9 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
     this.store.appendChat(msg);
     this.emit('chat', msg);
     if (event) {
-      const push = pushFor(event.type, event.data ?? {}, this.account(accountId)?.label ?? accountId, this.jobs.get(accountId)?.view ?? null, this.cfg);
-      if (push) void this.notifier.send(push);
+      const acc = this.account(accountId);
+      const push = acc ? pushFor(event.type, event.data ?? {}, acc.label, this.jobs.get(accountId)?.view ?? null, this.cfg) : null;
+      if (acc && push) void this.notifier.send(acc.ntfyTopic, push);
     }
   }
 
@@ -201,8 +204,8 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
       case 'help': this.say(id, HELP); return;
       case 'status': this.say(id, this.statusText(acc)); return;
       case 'notify': {
-        const ok = await this.notifier.send({ title: `${acc.label}: test alert`, message: 'Phone alerts from the train bot work.', priority: 4, tags: ['bell'] });
-        this.say(id, ok ? `Test push sent to ${this.notifier.describe()}. Subscribe to that topic in the ntfy app if it did not arrive.` : `Push failed; phone alerts are ${this.notifier.describe()}. See the server log.`);
+        const ok = await this.notifier.send(acc.ntfyTopic, { title: `${acc.label}: test alert`, message: 'Phone alerts from the train bot work.', priority: 4, tags: ['bell'] });
+        this.say(id, ok ? `Test push sent to ${this.notifier.describe(acc.ntfyTopic)}. Subscribe to that topic in the ntfy app if it did not arrive.` : `Push failed; phone alerts are ${this.notifier.describe(acc.ntfyTopic)}. See the server log.`);
         return;
       }
       case 'otp':
@@ -317,14 +320,14 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
       `Browser ${this.browsers.status(acc.id)}, extension ${this.hub.isConnected(acc.id) ? 'connected' : 'not connected'}.`,
       s ? `Session: ${s.loggedIn ? `logged in as ${s.displayName ?? acc.mobile}, token valid until ${s.tokenExp ? formatDhaka(s.tokenExp) : '?'}` : 'not logged in'}.` : 'Session: unknown.',
       job ? `Job ${job.id}: ${job.state} ${job.note}${job.reserved.length ? `, seats ${job.reserved.join(', ')}` : ''}` : 'No job.',
-      `Phone alerts: ${this.notifier.describe()}.`,
+      `Phone alerts: ${this.notifier.describe(acc.ntfyTopic)}.`,
       `Server time ${formatDhaka(now())} (offset ${getServerOffsetMs()} ms).`,
     ];
     return lines.join('\n');
   }
 
   private jobContext(accountId: string) {
-    const acc = this.account(accountId) ?? { id: accountId, label: accountId, mobile: '', password: '', bkashWallet: '', passengers: [] };
+    const acc = this.account(accountId) ?? { id: accountId, label: accountId, mobile: '', password: '', bkashWallet: '', passengers: [], ntfyTopic: '' };
     return {
       rail: this.rail(accountId), account: acc, cfg: this.cfg, store: this.store,
       say: (text: string, link?: string) => this.say(accountId, text, link),
@@ -345,7 +348,7 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
       const s = this.sessions.get(a.id);
       return {
         id: a.id, label: a.label, mobile: a.mobile, browser: this.browsers.status(a.id), connected: this.hub.isConnected(a.id),
-        loggedIn: s?.loggedIn ?? false, tokenExp: s?.tokenExp ?? null, displayName: s?.displayName ?? null,
+        loggedIn: s?.loggedIn ?? false, tokenExp: s?.tokenExp ?? null, displayName: s?.displayName ?? null, ntfyTopic: a.ntfyTopic,
         job: this.jobs.get(a.id)?.view ?? null,
       };
     });

@@ -1,4 +1,5 @@
 // Entry point: config, store, engine (hub + browsers + jobs), UI server.
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { measureServerOffset } from './clock.js';
@@ -9,6 +10,11 @@ import { Store } from './store.js';
 import { UiServer } from './ui-server.js';
 
 const log = logger('main');
+
+// Node gives each address 250 ms before trying the next. On links without IPv6
+// and with slow IPv4 handshakes (ntfy.sh takes ~300-700 ms from Bangladesh),
+// every attempt then fails with ETIMEDOUT/ENETUNREACH.
+net.setDefaultAutoSelectFamilyAttemptTimeout(2500);
 
 async function main(): Promise<void> {
   const cfg = loadConfig();

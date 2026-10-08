@@ -1,5 +1,4 @@
 // Configuration file handling (data/config.json by default).
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Passenger } from '../shared/protocol.js';
@@ -11,6 +10,8 @@ export interface AccountConfig {
   password: string;
   bkashWallet: string;
   passengers: Passenger[];
+  /** ntfy topic this account's owner subscribes to; empty turns alerts off. Anyone who knows it can read the alerts. */
+  ntfyTopic: string;
 }
 
 export interface AppConfig {
@@ -30,8 +31,6 @@ export interface AppConfig {
   prepareBeforeMs: number;
   watchIntervalMs: number;
   ntfyServer: string;
-  /** Empty turns phone alerts off. Anyone who knows the topic can read the alerts. */
-  ntfyTopic: string;
   ntfyToken: string;
   /** Put the one-time bKash link in the push; only safe on a private ntfy server. */
   ntfyPaymentLink: boolean;
@@ -55,7 +54,6 @@ export const DEFAULT_CONFIG: AppConfig = {
   prepareBeforeMs: 5 * 60 * 1000,
   watchIntervalMs: 5 * 60 * 1000,
   ntfyServer: 'https://ntfy.sh',
-  ntfyTopic: '',
   ntfyToken: '',
   ntfyPaymentLink: false,
   accounts: [],
@@ -73,12 +71,28 @@ function asString(v: unknown, d: string): string { return typeof v === 'string' 
 function asNumber(v: unknown, d: number): number { return typeof v === 'number' && Number.isFinite(v) ? v : d; }
 function asBool(v: unknown, d: boolean): boolean { return typeof v === 'boolean' ? v : d; }
 
+/** ntfy topic named after the account, e.g. "trainbot_bipul"; falls back to the id for names with no Latin letters. */
+export function ntfyTopicFor(label: string, id: string): string {
+  const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+  return `trainbot_${slug(label) || slug(id)}`.slice(0, 64);
+}
+
+/** Give accounts that share a name distinct topics by adding the account id. */
+export function dedupeTopics(accounts: AccountConfig[]): void {
+  const seen = new Set<string>();
+  for (const a of accounts) {
+    if (a.ntfyTopic && seen.has(a.ntfyTopic)) a.ntfyTopic = `${a.ntfyTopic}_${a.id}`.slice(0, 64);
+    if (a.ntfyTopic) seen.add(a.ntfyTopic);
+  }
+}
+
 export function normaliseAccount(raw: unknown, index: number): AccountConfig | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const mobile = asString(r['mobile'], '').trim();
   if (!mobile) return null;
   const id = asString(r['id'], '').trim() || `acc${index + 1}`;
+  const label = asString(r['label'], '') || id;
   const passengers: Passenger[] = Array.isArray(r['passengers'])
     ? (r['passengers'] as unknown[]).flatMap((p) => {
         if (!p || typeof p !== 'object') return [];
@@ -90,11 +104,12 @@ export function normaliseAccount(raw: unknown, index: number): AccountConfig | n
     : [];
   return {
     id,
-    label: asString(r['label'], '') || id,
+    label,
     mobile,
     password: asString(r['password'], ''),
     bkashWallet: asString(r['bkashWallet'], ''),
     passengers,
+    ntfyTopic: typeof r['ntfyTopic'] === 'string' ? r['ntfyTopic'] : ntfyTopicFor(label, id),
   };
 }
 
@@ -107,6 +122,11 @@ export function loadConfig(): AppConfig {
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, JSON.stringify({ ...DEFAULT_CONFIG, accounts: [] }, null, 2));
   }
+  const rawAccounts = Array.isArray(raw['accounts']) ? (raw['accounts'] as unknown[]).filter((a): a is Record<string, unknown> => !!a && typeof a === 'object') : [];
+  // Alerts go to one ntfy topic per account; an older shared topic moves to the first account.
+  const first = rawAccounts[0];
+  if (typeof raw['ntfyTopic'] === 'string' && first && first['ntfyTopic'] === undefined) first['ntfyTopic'] = raw['ntfyTopic'];
+  const needsSave = 'ntfyTopic' in raw || rawAccounts.some((a) => a['ntfyTopic'] === undefined);
   const accounts = Array.isArray(raw['accounts']) ? (raw['accounts'] as unknown[]).map(normaliseAccount).filter((a): a is AccountConfig => a !== null) : [];
   const env = process.env;
   const cfg: AppConfig = {
@@ -126,16 +146,12 @@ export function loadConfig(): AppConfig {
     prepareBeforeMs: asNumber(raw['prepareBeforeMs'], DEFAULT_CONFIG.prepareBeforeMs),
     watchIntervalMs: Math.max(60_000, asNumber(raw['watchIntervalMs'], DEFAULT_CONFIG.watchIntervalMs)),
     ntfyServer: asString(raw['ntfyServer'], DEFAULT_CONFIG.ntfyServer),
-    ntfyTopic: asString(raw['ntfyTopic'], ''),
     ntfyToken: asString(raw['ntfyToken'], ''),
     ntfyPaymentLink: asBool(raw['ntfyPaymentLink'], false),
     accounts,
   };
-  // First run with this option: pick a hard-to-guess topic. Set "" in the file to turn alerts off.
-  if (raw['ntfyTopic'] === undefined) {
-    cfg.ntfyTopic = `trainbot-${crypto.randomBytes(12).toString('hex')}`;
-    saveConfig(cfg);
-  }
+  dedupeTopics(cfg.accounts);
+  if (needsSave) saveConfig(cfg);
   return cfg;
 }
 

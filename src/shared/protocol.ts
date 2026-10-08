@@ -199,6 +199,8 @@ export interface AccountView {
   loggedIn: boolean;
   tokenExp: number | null;
   displayName: string | null;
+  /** ntfy topic for this account's phone alerts; empty when off. */
+  ntfyTopic: string;
   job: JobView | null;
 }
 

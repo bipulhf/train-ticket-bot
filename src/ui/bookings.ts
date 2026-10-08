@@ -155,7 +155,17 @@ export class BookingsColumn {
     head.append(
       el('div', { class: 'head-id' }, el('span', { class: 'avatar lg', style: `--h:${avatarHue(acc.label)}`, text: initials(acc.label) }),
         el('div', {}, el('h3', { text: acc.label }), el('div', { class: 'who', text: `${acc.mobile}${acc.displayName ? ` · ${acc.displayName}` : ''}` }))),
-      el('div', { class: 'head-side' }, health, menu));
+      el('div', { class: 'head-side' }, health, menu),
+      this.alertsLine(acc));
+  }
+
+  /** ntfy topic to subscribe to in the phone app, with copy and test buttons. */
+  private alertsLine(acc: AccountView): HTMLElement {
+    const topic = acc.ntfyTopic;
+    if (!topic) return el('div', { class: 'alerts-line', text: 'Phone alerts off' });
+    return el('div', { class: 'alerts-line' }, 'Phone alerts, ntfy topic', el('code', { text: topic }),
+      el('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => { void navigator.clipboard.writeText(topic).then(() => toast('Topic copied.')); } }, 'Copy'),
+      el('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => { void this.send(acc.id, 'notify'); toast('Test alert sent.'); } }, 'Send test'));
   }
 
   private renderBody(body: HTMLElement, acc: AccountView): void {
