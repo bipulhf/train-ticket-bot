@@ -69,6 +69,8 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
 
   private restoreJob(v: JobView): void {
     const job = new BookingJob(v, this.jobContext(v.accountId), v);
+    // A watch job that was only searching can pick up where it left off.
+    if (v.watchEveryMs && v.state === 'watching') { v.state = 'scheduled'; v.note = 'resuming after restart'; this.store.saveJob(v); }
     if (job.isActive && v.state !== 'scheduled') {
       v.state = 'failed'; v.note = 'server restarted mid-job'; this.store.saveJob(v);
       return;
@@ -256,7 +258,7 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
   }
 
   announceJob(spec: JobView): void {
-    const when = spec.openAt <= now() ? 'now' : `at ${formatDhaka(spec.openAt)}`;
+    const when = spec.watchEveryMs ? `now and every ${Math.round(spec.watchEveryMs / 60_000)} min until seats free up` : spec.openAt <= now() ? 'now' : `at ${formatDhaka(spec.openAt)}`;
     this.say(spec.accountId, `Booking planned: ${spec.seats} x ${spec.classes.join('/')} ${spec.from} to ${spec.to} on ${spec.date}${spec.train ? `, train ${spec.train}` : ''}. Runs ${when}. Passengers: ${spec.passengers.map((p) => p.name).join(', ')}.`, undefined, undefined,
       { type: 'job.created', data: { id: spec.id, from: spec.from, to: spec.to, date: spec.date, seats: spec.seats, classes: spec.classes, train: spec.train, openAt: spec.openAt, passengers: spec.passengers.map((p) => p.name) } }, 'success');
   }
@@ -271,7 +273,7 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
     const spec: JobSpec = {
       id: `${id}-${Date.now().toString(36)}`, accountId: id, from: cmd.from, to: cmd.to, date: cmd.date, classes: cmd.classes,
       seats: cmd.seats, train: cmd.train, passengers: cmd.passengers ?? acc.passengers.slice(0, cmd.seats), autoGo: cmd.autoGo,
-      openAt: cmd.now ? now() : openAt, createdAt: Date.now(),
+      openAt: cmd.now || cmd.watch ? now() : openAt, createdAt: Date.now(), watchEveryMs: cmd.watch ? this.cfg.watchIntervalMs : null,
     };
     for (let i = spec.passengers.length; i < spec.seats; i++) spec.passengers.push({ name: acc.passengers[i]?.name ?? `Passenger ${i + 1}`, type: 'adult' });
     spec.passengers = spec.passengers.slice(0, spec.seats);

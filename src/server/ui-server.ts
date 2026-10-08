@@ -110,7 +110,7 @@ export class UiServer {
         const job = this.engine.createJob(acc, {
           kind: 'book', from: String(b['from']), to: String(b['to']), date, classes,
           seats: Math.min(4, Math.max(1, Number(b['seats']) || 1)), train: b['train'] ? String(b['train']) : null,
-          passengers: passengers && passengers.length ? passengers : null, autoGo: b['autoGo'] === true, now: b['now'] === true,
+          passengers: passengers && passengers.length ? passengers : null, autoGo: b['autoGo'] === true, now: b['now'] === true, watch: b['watch'] === true,
         });
         this.engine.announceJob(job.view);
         return this.json(res, 200, { ok: true, job: job.view });

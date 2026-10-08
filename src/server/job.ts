@@ -1,7 +1,7 @@
 // One booking job: state machine from "scheduled" to a downloaded ticket PDF.
 import fs from 'node:fs';
 import type { JobSpec, JobState, JobView, ProceedResult, SeatCandidate, TrainSummary } from '../shared/protocol.js';
-import { formatDhaka, now, sleep } from './clock.js';
+import { formatDhaka, journeyDayEnd, now, sleep } from './clock.js';
 import type { AccountConfig, AppConfig } from './config.js';
 import { HubError } from './hub.js';
 import { logger } from './log.js';
@@ -12,6 +12,8 @@ import type { Store } from './store.js';
 
 const HOLD_MS = 300_000;
 const LOCK_RE = /purchase process is on-going/i;
+/** Watch jobs give up after this many seat holds ran out with no answer from the user. */
+const MAX_MISSED_HOLDS = 3;
 
 export interface JobContext {
   rail: RailClient;
@@ -27,6 +29,10 @@ export interface JobContext {
 }
 
 class Cancelled extends Error { constructor() { super('cancelled'); } }
+class HoldExpired extends Error { constructor() { super('seat hold expired while waiting for you'); } }
+
+type Target = { train: TrainSummary; cls: string };
+type Held = { reserved: SeatCandidate[]; firstReservedAt: number | null };
 
 interface Waiter<T> { resolve: (v: T) => void; reject: (e: Error) => void }
 
@@ -107,6 +113,7 @@ export class BookingJob {
     this.set('preparing', 'connecting to browser');
     await this.prepare();
     this.check();
+    if (v.watchEveryMs) { await this.watch(v.watchEveryMs); return; }
 
     if (v.openAt - 3000 > now()) {
       this.set('waiting_open', `sale opens ${formatDhaka(v.openAt)}`);
@@ -114,24 +121,36 @@ export class BookingJob {
       while (v.openAt - 3000 > now()) { this.check(); await sleep(Math.min(1000, v.openAt - 3000 - now())); }
     }
 
-    let reservedAll: SeatCandidate[] = [];
-    let holdStart: number | null = null;
-    for (let attempt = 1; attempt <= 3 && reservedAll.length === 0; attempt++) {
-      const target = await this.pollForOpening();
+    const held = await this.tryHold(() => this.pollForOpening());
+    if (held === 'locked') throw new Error('account is locked by an unpaid previous booking; wait ~15 minutes');
+    if (!held) throw new Error('could not hold any seat');
+    await this.checkout(held);
+  }
+
+  /** Up to three tries: find a target, then hold seats on it. Null when `find` has nothing. */
+  private async tryHold(find: () => Promise<Target | null>): Promise<Held | 'locked' | null> {
+    const v = this.view;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const target = await find();
       this.check();
+      if (!target) return null;
       const st = target.train.seatTypes.find((x) => x.type === target.cls);
       v.unitFare = st ? st.fare + st.vat : null;
       this.set('booking', `${target.train.tripNumber} ${target.cls}`);
       const res = await this.reserve(target.train, target.cls);
-      if (res === 'locked') throw new Error('account is locked by an unpaid previous booking; wait ~15 minutes');
+      if (res === 'locked') return 'locked';
       if (res === 'retry') { this.say(`Attempt ${attempt}: seats vanished before we could hold them, retrying.`); continue; }
-      reservedAll = res.reserved;
-      holdStart = res.firstReservedAt ?? now();
+      return res;
     }
-    if (reservedAll.length === 0) throw new Error('could not hold any seat');
+    return null;
+  }
 
+  /** From held seats to a paid ticket: OTP, passengers, confirm, payment. */
+  private async checkout(held: Held): Promise<void> {
+    const v = this.view;
+    const reservedAll = held.reserved;
     v.reserved = reservedAll.map((s) => s.seatNumber);
-    v.holdExpiresAt = (holdStart ?? now()) + HOLD_MS;
+    v.holdExpiresAt = (held.firstReservedAt ?? now()) + HOLD_MS;
     this.set('reserved', v.reserved.join(', '));
     const short = reservedAll.length < v.seats ? ` (wanted ${v.seats}, got ${reservedAll.length})` : '';
     const est = v.unitFare ? ` About ${v.unitFare} BDT per seat plus 20 BDT service charge.` : '';
@@ -145,9 +164,58 @@ export class BookingJob {
     await this.paymentStep();
   }
 
+  /** Search every `everyMs` until seats free up, then book. A hold that runs out unanswered goes back to watching. */
+  private async watch(everyMs: number): Promise<void> {
+    const v = this.view;
+    const endAt = journeyDayEnd(v.date) ?? now();
+    const mins = Math.round(everyMs / 60_000);
+    let checks = 0;
+    let missed = 0;
+    for (;;) {
+      this.check();
+      if (now() >= endAt) throw new Error('journey day is over and no seat freed up');
+      checks++;
+      this.set('watching', `check ${checks}, every ${mins} min`);
+      if (!(await this.ctx.ensureLoggedIn(now() + everyMs + 10 * 60_000))) throw new Error('not logged in');
+      const held = await this.tryHold(() => this.searchOnce());
+      if (held === 'locked') this.say(`Account is locked by an unpaid booking. Checking again in ${mins} min.`);
+      else if (held) {
+        try { await this.checkout(held); return; } catch (e) {
+          if (!(e instanceof HoldExpired)) throw e;
+          missed++;
+          if (missed >= MAX_MISSED_HOLDS) throw new Error(`seats were held ${missed} times with no answer; stopped watching`);
+          this.otpWaiter = null; this.goWaiter = null;
+          v.reserved = []; v.holdExpiresAt = null; v.fare = null;
+          this.say(`The seat hold ran out before you answered. Back to watching every ${mins} min.`);
+          await this.ctx.rail.openSearch(v.from, v.to, v.date, v.classes[0] ?? 'S_CHAIR', 'full').catch(() => undefined);
+        }
+      }
+      this.set('watching', `next check ${formatDhaka(now() + everyMs)}`);
+      await this.pause(everyMs + Math.floor(Math.random() * 20_000) - 10_000);
+    }
+  }
+
+  /** One search for the watch loop; null when nothing matches. */
+  private async searchOnce(): Promise<Target | null> {
+    const v = this.view;
+    const cls = v.classes[0] ?? 'S_CHAIR';
+    const fail = (e: unknown) => ({ ok: false, status: 0, trains: [], error: String(e) });
+    let r = await this.ctx.rail.search(v.from, v.to, v.date, cls).catch(fail);
+    if (r.status === 401 && (await this.ctx.ensureLoggedIn(now() + 3600_000, true))) r = await this.ctx.rail.search(v.from, v.to, v.date, cls).catch(fail);
+    if (!r.ok) { this.log.warn(`watch search failed (${r.status}): ${r.error ?? ''}`); return null; }
+    const target = this.chooseTarget(r.trains);
+    if (target) this.ctx.event('open.detected', { train: target.train.tripNumber, cls: target.cls }, `Seats free: ${target.train.tripNumber} ${target.cls}.`, 'success');
+    return target;
+  }
+
+  private async pause(ms: number): Promise<void> {
+    const end = now() + ms;
+    while (now() < end) { this.check(); await sleep(Math.min(1000, end - now())); }
+  }
+
   private async prepare(): Promise<void> {
     // Planned bookings always start from a fresh login, even if a session exists.
-    const planned = this.view.openAt > this.view.createdAt;
+    const planned = !this.view.watchEveryMs && this.view.openAt - this.view.createdAt > 60_000;
     const okLogin = await this.ctx.ensureLoggedIn(Math.max(now(), this.view.openAt) + 30 * 60_000, planned);
     if (!okLogin) throw new Error('not logged in');
     const hist = await this.ctx.rail.purchaseHistory().catch(() => ({ ok: false, orders: [] }));
@@ -158,7 +226,7 @@ export class BookingJob {
     this.set('preparing', 'search page open');
   }
 
-  private chooseTarget(trains: TrainSummary[]): { train: TrainSummary; cls: string } | null {
+  private chooseTarget(trains: TrainSummary[]): Target | null {
     const v = this.view;
     const wanted = v.train ? trains.filter((t) => t.tripNumber.toLowerCase().includes(v.train!.toLowerCase())) : trains;
     for (const cls of v.classes) {
@@ -170,7 +238,7 @@ export class BookingJob {
     return null;
   }
 
-  private async pollForOpening(): Promise<{ train: TrainSummary; cls: string }> {
+  private async pollForOpening(): Promise<Target> {
     const v = this.view;
     const started = now();
     let polls = 0;
@@ -201,7 +269,7 @@ export class BookingJob {
     }
   }
 
-  private async reserve(train: TrainSummary, cls: string): Promise<{ reserved: SeatCandidate[]; firstReservedAt: number | null } | 'locked' | 'retry'> {
+  private async reserve(train: TrainSummary, cls: string): Promise<Held | 'locked' | 'retry'> {
     const v = this.view;
     const rail = this.ctx.rail;
     const st = await rail.openSearch(v.from, v.to, v.date, cls, 'inapp');
@@ -223,7 +291,7 @@ export class BookingJob {
 
   private waitUser<T>(assign: (w: Waiter<T>) => void, deadline: number): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('seat hold expired while waiting for you')), Math.max(1000, deadline - now()));
+      const timer = setTimeout(() => reject(new HoldExpired()), Math.max(1000, deadline - now()));
       assign({ resolve: (val) => { clearTimeout(timer); resolve(val); }, reject: (e) => { clearTimeout(timer); reject(e); } });
     });
   }

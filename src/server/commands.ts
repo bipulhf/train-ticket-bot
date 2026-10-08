@@ -13,6 +13,7 @@ export interface BookCommand {
   passengers: Passenger[] | null;
   autoGo: boolean;
   now: boolean;
+  watch: boolean;
 }
 export interface SearchCommand { kind: 'search'; from: string; to: string; date: string; cls: string }
 export type Command =
@@ -33,8 +34,9 @@ export type Command =
 
 export const HELP = [
   'Commands:',
-  'book from=Dhaka to=Rajshahi date=18-Oct-2026 class=SNIGDHA,S_CHAIR seats=2 [train="SILK CITY EXPRESS (753)"] [names="Rahim Uddin,Karim Mia"] [child=0] [autogo] [now]',
+  'book from=Dhaka to=Rajshahi date=18-Oct-2026 class=SNIGDHA,S_CHAIR seats=2 [train="SILK CITY EXPRESS (753)"] [names="Rahim Uddin,Karim Mia"] [child=0] [autogo] [now] [watch]',
   '  schedules for 08:00 BST ten days before the journey; "now" books immediately.',
+  '  add "watch" to search every 5 minutes until seats free up, then book.',
   'search from=Dhaka to=Joydebpur date=09-Oct-2026 class=S_CHAIR   dry search, shows availability',
   'otp 1234      booking OTP from your SMS',
   'go            confirm booking and get the bKash link (locks the account for 15 min)',
@@ -115,7 +117,7 @@ export function parseCommand(text: string): Command {
         : null;
       return {
         kind: 'book', from: stationCase(from), to: stationCase(to), date, classes, seats,
-        train: opts.get('train') ?? null, passengers, autoGo: flags.has('autogo'), now: flags.has('now'),
+        train: opts.get('train') ?? null, passengers, autoGo: flags.has('autogo'), now: flags.has('now'), watch: flags.has('watch'),
       };
     }
     default:

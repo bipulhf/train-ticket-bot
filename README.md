@@ -68,7 +68,7 @@ Deep link to prefill a search: `/?from=Dhaka&to=Rajshahi&date=2026-10-18&class=S
 ## Commands (chat)
 
 ```
-book from=Dhaka to=Rajshahi date=18-Oct-2026 class=SNIGDHA,S_CHAIR seats=2 [train="SILK CITY"] [names="A,B"] [child=0] [autogo] [now]
+book from=Dhaka to=Rajshahi date=18-Oct-2026 class=SNIGDHA,S_CHAIR seats=2 [train="SILK CITY"] [names="A,B"] [child=0] [autogo] [now] [watch]
 search from=Dhaka to=Joydebpur date=09-Oct-2026 class=S_CHAIR
 otp 1234      go      resend      cancel      status      login      screenshot      history      ticket <orderId>
 browser start|stop|restart
@@ -77,6 +77,8 @@ browser start|stop|restart
 `book` schedules the job: 5 minutes before 08:00 BST, at 07:55 (ten days before the journey), the bot logs out, logs in again with the saved password, opens the search page and arms itself; 3 seconds before opening it polls the search API every 500 ms. The moment the train shows online seats in the first class you listed that has any, it clicks BOOK NOW, picks seats (adjacent first, same row second, any seat third), reserves them one by one, clicks CONTINUE PURCHASE and asks you for the SMS OTP in the chat. After the OTP it fills passenger names and shows the fare. Reply `go` and it confirms the booking and posts a one-time bKash link. Pay on your phone within 15 minutes. The bot polls your purchase history, downloads the PDF and posts it in the chat.
 
 `now` books immediately (date already open). `autogo` skips the `go` confirmation.
+
+`watch` is for trains that are already sold out. The bot searches every 5 minutes from now until the end of the journey day. When a seat in one of your classes frees up, it holds it and continues exactly like a normal booking: OTP, `go`, bKash link. If you do not answer before the 5-minute hold runs out, it goes back to watching; after three unanswered holds it stops. In the plan form this is the "Keep checking every 5 minutes" switch.
 
 ## Things the site enforces (learned the hard way)
 
@@ -142,6 +144,7 @@ Then open `http://127.0.0.1:3000` on your computer. Check that the account repor
 | `logApi` | write redacted API traffic to `data/logs/api-<account>.jsonl` |
 | `pollIntervalMs` | search poll interval during the opening burst |
 | `prepareBeforeMs` | how early before 08:00 to log in and open the search page; defaults to `300000`, or 5 minutes |
+| `watchIntervalMs` | how often a `watch` job searches; defaults to `300000`, or 5 minutes, minimum 1 minute |
 | `accounts[]` | `id`, `label`, `mobile`, `password`, `bkashWallet`, `passengers[{name,type}]` |
 
 Passwords are stored in plain text in this file. Keep the data directory private.

@@ -9,11 +9,11 @@ const CLASSES = ['SHOVAN', 'S_CHAIR', 'SNIGDHA', 'F_SEAT', 'F_CHAIR', 'AC_S', 'F
 
 interface Draft {
   from: string; to: string; iso: string; adults: number; children: number;
-  classes: string[]; train: string | null; autoGo: boolean; names: string[]; accounts: Set<string>;
+  classes: string[]; train: string | null; autoGo: boolean; watch: boolean; names: string[]; accounts: Set<string>;
 }
 
 export class PlanColumn {
-  private draft: Draft = { from: '', to: '', iso: todayIsoDhaka(10), adults: 1, children: 0, classes: [], train: null, autoGo: false, names: [], accounts: new Set() };
+  private draft: Draft = { from: '', to: '', iso: todayIsoDhaka(10), adults: 1, children: 0, classes: [], train: null, autoGo: false, watch: false, names: [], accounts: new Set() };
   private trains: TrainSummary[] = [];
   private searched: { date: string; probe: boolean } | null = null;
   private loading = false;
@@ -31,11 +31,13 @@ export class PlanColumn {
   constructor(private readonly root: HTMLElement, private readonly onScheduled: () => void) {
     this.form = this.buildForm();
     const autogo = el('input', { type: 'checkbox', checked: this.draft.autoGo, onchange: (e) => { this.draft.autoGo = (e.target as HTMLInputElement).checked; } });
+    const watch = el('input', { type: 'checkbox', checked: this.draft.watch, onchange: (e) => { this.draft.watch = (e.target as HTMLInputElement).checked; this.renderPlan(); } });
     this.plan.append(this.planHead,
       el('div', { class: 'plan-body' },
         this.planSummary,
         el('div', { class: 'field' }, el('span', { text: 'Passengers' }), this.passengerList),
         el('div', { class: 'field' }, this.accountLabel, this.accountPicks),
+        el('label', { class: 'switch' }, watch, el('span', { text: 'Keep checking every 5 minutes until seats free up (for sold-out trains), then book' })),
         el('label', { class: 'switch' }, autogo, el('span', { text: 'Confirm automatically after the OTP (skips the final check; account still locks 15 min if you do not pay)' })),
         this.planActions,
       ));
@@ -251,7 +253,7 @@ export class PlanColumn {
       const on = d.accounts.has(a.id);
       picks.append(el('button', { type: 'button', class: `chip ${on ? 'is-on' : ''}`, onclick: () => { if (on) d.accounts.delete(a.id); else d.accounts.add(a.id); this.renderPlan(); } }, a.label, el('span', { class: 'muted', text: a.loggedIn ? '' : ' (logged out)' })));
     }
-    const cta = el('button', { class: 'btn btn-primary btn-lg', type: 'button', disabled: !ready || d.accounts.size === 0, onclick: () => void this.schedule() }, isOpen ? 'Book now' : 'Schedule for opening');
+    const cta = el('button', { class: 'btn btn-primary btn-lg', type: 'button', disabled: !ready || d.accounts.size === 0, onclick: () => void this.schedule() }, d.watch ? 'Start watching' : isOpen ? 'Book now' : 'Schedule for opening');
 
     this.planHead.replaceChildren(el('h3', { text: 'Your plan' }), ...(open ? [isOpen ? el('span', { class: 'pill ok', text: 'Sale open now' }) : countdown(open, 'Opens in', 10 * 60_000)] : []));
     this.planSummary.replaceChildren(
@@ -264,7 +266,9 @@ export class PlanColumn {
     );
     this.accountLabel.textContent = `Book with (each account books ${total} seat${total > 1 ? 's' : ''} on its own)`;
     this.accountPicks.replaceChildren(...picks.childNodes);
-    this.planActions.replaceChildren(cta, el('span', { class: 'note', text: isOpen ? 'Runs immediately through each selected account.' : 'The bot logs out, logs in again 5 minutes before and starts polling 3 seconds before opening.' }));
+    const note = d.watch ? 'Searches every 5 minutes from now. When seats show up it holds them and asks you for the OTP.'
+      : isOpen ? 'Runs immediately through each selected account.' : 'The bot logs out, logs in again 5 minutes before and starts polling 3 seconds before opening.';
+    this.planActions.replaceChildren(cta, el('span', { class: 'note', text: note }));
   }
 
   private async schedule(): Promise<void> {
@@ -276,12 +280,12 @@ export class PlanColumn {
     for (let i = 0; i < total; i++) passengers.push({ name: (d.names[i] ?? '').trim(), type: i >= d.adults ? 'child' : 'adult' });
     if (passengers.some((p) => !p.name)) { toast('Every passenger needs a name.'); return; }
     const open = saleOpenFromIso(d.iso) ?? 0;
-    const body = { from: d.from, to: d.to, date: journey, classes: d.classes, seats: total, train: d.train, passengers, autoGo: d.autoGo, now: open <= Date.now() };
+    const body = { from: d.from, to: d.to, date: journey, classes: d.classes, seats: total, train: d.train, passengers, autoGo: d.autoGo, now: open <= Date.now(), watch: d.watch };
     let ok = 0;
     for (const id of d.accounts) {
       try { await api<{ job: JobView }>('/api/book', { method: 'POST', body: JSON.stringify({ accountId: id, ...body }) }); ok++; }
       catch (e) { toast(`${id}: ${(e as Error).message}`); }
     }
-    if (ok) { toast(ok === 1 ? 'Booking scheduled.' : `Scheduled on ${ok} accounts.`); this.onScheduled(); }
+    if (ok) { toast(d.watch ? (ok === 1 ? 'Watching started.' : `Watching on ${ok} accounts.`) : ok === 1 ? 'Booking scheduled.' : `Scheduled on ${ok} accounts.`); this.onScheduled(); }
   }
 }

@@ -27,6 +27,7 @@ export interface AppConfig {
   devTools: boolean;
   pollIntervalMs: number;
   prepareBeforeMs: number;
+  watchIntervalMs: number;
   accounts: AccountConfig[];
 }
 
@@ -45,6 +46,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   devTools: false,
   pollIntervalMs: 500,
   prepareBeforeMs: 5 * 60 * 1000,
+  watchIntervalMs: 5 * 60 * 1000,
   accounts: [],
 };
 
@@ -111,6 +113,7 @@ export function loadConfig(): AppConfig {
     devTools: asBool(raw['devTools'], false),
     pollIntervalMs: asNumber(raw['pollIntervalMs'], DEFAULT_CONFIG.pollIntervalMs),
     prepareBeforeMs: asNumber(raw['prepareBeforeMs'], DEFAULT_CONFIG.prepareBeforeMs),
+    watchIntervalMs: Math.max(60_000, asNumber(raw['watchIntervalMs'], DEFAULT_CONFIG.watchIntervalMs)),
     accounts,
   };
 }

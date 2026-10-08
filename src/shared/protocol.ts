@@ -145,7 +145,7 @@ export const PAGE_TAG = 'train-bot';
 // ---------- Server <-> UI ----------
 
 export type JobState =
-  | 'scheduled' | 'preparing' | 'waiting_open' | 'polling' | 'booking' | 'reserved'
+  | 'scheduled' | 'preparing' | 'waiting_open' | 'polling' | 'watching' | 'booking' | 'reserved'
   | 'awaiting_otp' | 'passengers' | 'awaiting_go' | 'confirming' | 'awaiting_payment'
   | 'done' | 'failed' | 'cancelled';
 
@@ -162,6 +162,8 @@ export interface JobSpec {
   autoGo: boolean;
   openAt: number;
   createdAt: number;
+  /** Set for watch jobs: search this often until seats free up. Null for opening-time jobs. */
+  watchEveryMs?: number | null;
 }
 
 export interface FareBreakdown {

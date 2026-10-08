@@ -45,6 +45,12 @@ export function saleOpenAt(journeyDate: string, daysAhead = 10, hourBst = 8): nu
   return d - daysAhead * 86400000 + hourBst * 3600000 - DHAKA_OFFSET_MS;
 }
 
+/** End of the journey day, midnight Bangladesh time. */
+export function journeyDayEnd(journeyDate: string): number | null {
+  const d = parseJourneyDate(journeyDate);
+  return d === null ? null : d + 86400000 - DHAKA_OFFSET_MS;
+}
+
 export function formatDhaka(ts: number): string {
   const d = new Date(ts + DHAKA_OFFSET_MS);
   const p = (n: number) => String(n).padStart(2, '0');

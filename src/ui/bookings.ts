@@ -8,7 +8,7 @@ import { fmtDhaka } from './format.js';
 
 const STEPS: { label: string; states: JobState[] }[] = [
   { label: 'Armed', states: ['scheduled', 'preparing', 'waiting_open'] },
-  { label: 'Polling', states: ['polling'] },
+  { label: 'Polling', states: ['polling', 'watching'] },
   { label: 'Seats held', states: ['booking', 'reserved'] },
   { label: 'OTP', states: ['awaiting_otp'] },
   { label: 'Confirm', states: ['passengers', 'awaiting_go', 'confirming'] },
@@ -16,7 +16,7 @@ const STEPS: { label: string; states: JobState[] }[] = [
   { label: 'Ticket', states: ['done'] },
 ];
 const ATTENTION: JobState[] = ['awaiting_otp', 'awaiting_go', 'awaiting_payment'];
-const ACTIVE: JobState[] = ['scheduled', 'preparing', 'waiting_open', 'polling', 'booking', 'reserved', 'awaiting_otp', 'passengers', 'awaiting_go', 'confirming', 'awaiting_payment'];
+const ACTIVE: JobState[] = ['scheduled', 'preparing', 'waiting_open', 'polling', 'watching', 'booking', 'reserved', 'awaiting_otp', 'passengers', 'awaiting_go', 'confirming', 'awaiting_payment'];
 
 export function initials(label: string): string {
   const parts = label.trim().split(/\s+/);
@@ -39,6 +39,7 @@ export function stageOf(acc: AccountView): { text: string; tone: '' | 'ok' | 'wa
     case 'scheduled': case 'waiting_open': return { text: 'Armed', tone: 'accent', attention: false };
     case 'preparing': return { text: 'Preparing', tone: 'accent', attention: false };
     case 'polling': return { text: 'Polling', tone: 'accent', attention: false };
+    case 'watching': return { text: 'Watching', tone: 'accent', attention: false };
     case 'booking': case 'reserved': return { text: 'Holding seats', tone: 'accent', attention: false };
     case 'awaiting_otp': return { text: 'OTP needed', tone: 'warn', attention: true };
     case 'passengers': case 'confirming': return { text: 'Confirming', tone: 'accent', attention: false };
@@ -214,6 +215,8 @@ export class BookingsColumn {
         return el('div', { class: 'action' }, el('h4', { text: 'Getting ready' }), el('p', { class: 'muted', text: j.note || 'Checking login and opening the search page.' }), el('div', { class: 'row-actions' }, cancel));
       case 'polling':
         return el('div', { class: 'action' }, el('h4', { text: 'Watching for seats' }), el('p', { class: 'muted', text: 'Polling the railway every half second. Seats are clicked the moment they appear.' }), el('div', { class: 'row-actions' }, cancel));
+      case 'watching':
+        return el('div', { class: 'action' }, el('h4', { text: 'Waiting for seats to free up' }), el('p', { class: 'muted', text: `Searching every ${Math.round((j.watchEveryMs ?? 300_000) / 60_000)} minutes${j.note ? `, ${j.note}` : ''}. When seats show up the bot holds them and asks you for the OTP. Keep this phone nearby.` }), el('div', { class: 'row-actions' }, cancel));
       case 'booking':
         return el('div', { class: 'action hot' }, el('h4', { text: 'Grabbing seats' }), el('p', { class: 'muted', text: j.note }));
       case 'reserved':

@@ -12,6 +12,7 @@
   "logApi": false,
   "pollIntervalMs": 500,
   "prepareBeforeMs": 300000,
+  "watchIntervalMs": 300000,
   "accounts": [
     {
       "id": "acc1",
