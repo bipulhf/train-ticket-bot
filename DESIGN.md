@@ -41,6 +41,7 @@ Hanken Grotesk (Google Fonts) for everything, JetBrains Mono for times, prices, 
 - Booking card: header (account, one login pill), trip line, stepper, next-action box, Activity, then "Phone alerts and account" folded at the bottom (ntfy topic, test, remove).
 - Next action: neutral grey box; amber tint only when the owner must act (OTP, confirm, pay); teal when done, red when failed.
 - Activity: small text filters (All, Needs you, Milestones, Errors); one collapsible section per booking with outcome pill and start time; inside, a vertical timeline of rows (24 h time, state dot with glyph, content). Command replies such as status, purchases and help render as bordered boxes. Footer holds compact quick actions (Status, Purchases, Screenshot, Log in again, Help) and a command line with history.
+- Live state: whenever the bot works on its own (armed, polling, watching, holding, confirming) the next-action box shows a pulsing "Running" or "Armed" badge, the account chip gets a pulsing dot, the Bookings tab dot pulses violet (red when a booking needs you), and the current Activity section's "In progress" pill pulses. Watch jobs show checks done, last check time and a ticking countdown to the next check.
 - Toast: bottom-center, 4 s, for errors and confirmations.
 
 ## Motion

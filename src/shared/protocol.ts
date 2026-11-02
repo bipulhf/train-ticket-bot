@@ -188,6 +188,10 @@ export interface JobView extends JobSpec {
   orderId: number | null;
   pnr: string | null;
   ticketFile: string | null;
+  /** Watch jobs: searches done so far, when the last one finished and when the next one starts. */
+  checks?: number;
+  lastCheckAt?: number | null;
+  nextCheckAt?: number | null;
 }
 
 export interface AccountView {

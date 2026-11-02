@@ -4,7 +4,7 @@
 import type { AccountView, ChatMessage, JobState, JobView, UiState } from '../shared/protocol.js';
 import { Activity } from './activity.js';
 import { api, withToken } from './api.js';
-import { countdown, el, otpInput, pill, toast } from './components.js';
+import { countdown, el, liveBadge, otpInput, pill, ticker, toast } from './components.js';
 import { fmtDhaka } from './format.js';
 
 const STEPS: { label: string; states: JobState[] }[] = [
@@ -21,6 +21,12 @@ const ATTENTION: JobState[] = ['awaiting_otp', 'awaiting_go', 'awaiting_payment'
 function every(ms: number): string {
   return ms < 60_000 ? `${Math.round(ms / 1000)} seconds` : `${Math.round(ms / 60_000)} minutes`;
 }
+
+/** States where the bot is working on its own; the next-action box shows a live badge. */
+const RUNNING: JobState[] = ['scheduled', 'waiting_open', 'preparing', 'polling', 'watching', 'booking', 'reserved', 'passengers', 'confirming'];
+
+/** "14:55:10" in the browser's time zone. */
+const clockSec = (ts: number): string => new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 const ACTIVE: JobState[] = ['scheduled', 'preparing', 'waiting_open', 'polling', 'watching', 'booking', 'reserved', 'awaiting_otp', 'passengers', 'awaiting_go', 'confirming', 'awaiting_payment'];
 
@@ -112,7 +118,7 @@ export class BookingsColumn {
       const st = stageOf(acc);
       this.rail.append(el('button', { type: 'button', role: 'tab', 'aria-selected': String(acc.id === this.selected), class: `acct ${acc.id === this.selected ? 'is-on' : ''} ${st.attention ? 'needs' : ''}`, onclick: () => this.select(acc.id) },
         el('span', { class: 'avatar', style: `--h:${avatarHue(acc.label)}`, text: initials(acc.label) }),
-        el('span', { class: 'acct-text' }, el('span', { class: 'acct-name', text: acc.label }), el('span', { class: `acct-stage ${st.tone}`, text: st.text })),
+        el('span', { class: 'acct-text' }, el('span', { class: 'acct-name', text: acc.label }), el('span', { class: `acct-stage ${st.tone} ${acc.job && RUNNING.includes(acc.job.state) ? 'is-live' : ''}`, text: st.text })),
         st.attention ? el('span', { class: 'needs-dot', 'aria-label': 'needs you' }) : null));
     }
     this.rail.append(el('button', { type: 'button', class: 'acct acct-add', title: 'Add account', onclick: () => { this.addForm.hidden = !this.addForm.hidden; } }, el('span', { class: 'avatar plus', 'aria-hidden': 'true', text: '+' }), el('span', { class: 'acct-name', text: 'Add account' })));
@@ -134,9 +140,15 @@ export class BookingsColumn {
       this.detail.append(card);
       if (window.innerWidth > 900) activity.open();
     }
-    const working = acc.job && ['preparing', 'polling', 'booking', 'passengers', 'confirming'].includes(acc.job.state)
-      ? ({ preparing: 'Getting ready', polling: 'Polling the railway every half second', booking: 'Clicking seats', passengers: 'Filling passenger names', confirming: 'Confirming with the railway' } as Record<string, string>)[acc.job.state] ?? null
-      : null;
+    const j = acc.job;
+    const working = !j ? null : ({
+      preparing: 'Getting ready',
+      polling: 'Polling the railway every half second',
+      watching: `Watching for a free seat${j.checks ? `, ${j.checks} check${j.checks === 1 ? '' : 's'} so far` : ''}`,
+      booking: 'Clicking seats',
+      passengers: 'Filling passenger names',
+      confirming: 'Confirming with the railway',
+    } as Partial<Record<JobState, string>>)[j.state] ?? null;
     this.activities.get(acc.id)?.setWorking(working);
     this.renderHead(card.querySelector('.booking-head') as HTMLElement, acc);
     this.renderBody(card.querySelector('.booking-body') as HTMLElement, acc);
@@ -184,6 +196,12 @@ export class BookingsColumn {
     }
     const action = this.action(acc, j);
     action.dataset['state'] = j.state;
+    const title = action.querySelector('h4');
+    if (title && RUNNING.includes(j.state)) {
+      const top = el('div', { class: 'action-top' });
+      title.replaceWith(top);
+      top.append(title, liveBadge(j.state === 'scheduled' || j.state === 'waiting_open' ? 'Armed' : 'Running'));
+    }
     body.append(
       el('div', { class: 'trip-line' }, el('b', { text: `${j.from} → ${j.to}` }), el('span', { text: `${j.date} · ${j.seats} × ${j.classes.join(' › ')} · ${j.train ?? 'first train with seats'}` }), el('span', { text: j.passengers.map((p) => p.name).join(', ') })),
       this.stepper(j),
@@ -198,7 +216,7 @@ export class BookingsColumn {
     STEPS.forEach((s, i) => {
       const done = j.state === 'done' ? true : i < idx;
       const now = i === idx && !terminal;
-      steps.append(el('div', { class: `step ${done ? 'done' : ''} ${now ? 'now' : ''} ${terminal && i === idx ? 'fail' : ''}` }, el('i', { text: done ? '✓' : terminal && i === idx ? '!' : '' }), s.label));
+      steps.append(el('div', { class: `step ${done ? 'done' : ''} ${now ? 'now' : ''} ${terminal && i === idx ? 'fail' : ''}` }, el('i', { text: done ? '✓' : terminal && i === idx ? '!' : '' }), s.label === 'Polling' && j.state === 'watching' ? 'Watching' : s.label));
     });
     return steps;
   }
@@ -229,8 +247,18 @@ export class BookingsColumn {
         return el('div', { class: 'action' }, el('h4', { text: 'Getting ready' }), el('p', { class: 'muted', text: j.note || 'Checking login and opening the search page.' }), el('div', { class: 'row-actions' }, cancel));
       case 'polling':
         return el('div', { class: 'action' }, el('h4', { text: 'Watching for seats' }), el('p', { class: 'muted', text: 'Polling the railway every half second. Seats are clicked the moment they appear.' }), el('div', { class: 'row-actions' }, cancel));
-      case 'watching':
-        return el('div', { class: 'action' }, el('h4', { text: 'Watching for a free seat' }), el('p', { class: 'muted', text: `Searching every ${every(j.watchEveryMs ?? 30_000)}${j.note ? `, ${j.note}` : ''}. When a seat frees up the bot holds it and asks you for the OTP.` }), el('div', { class: 'row-actions' }, cancel));
+      case 'watching': {
+        const next = j.nextCheckAt ?? null;
+        return el('div', { class: 'action' },
+          el('h4', { text: 'Watching for a free seat' }),
+          el('dl', { class: 'run-stats' },
+            el('div', {}, el('dt', { text: 'Checks' }), el('dd', { text: String(j.checks ?? 0) })),
+            el('div', {}, el('dt', { text: 'Last check' }), el('dd', { text: j.lastCheckAt ? clockSec(j.lastCheckAt) : '–' })),
+            el('div', {}, el('dt', { text: 'Next check' }), el('dd', {}, next ? ticker(next, 'now') : 'now'))),
+          j.note && j.note !== 'checking now' ? el('p', { class: 'run-note', text: j.note }) : null,
+          el('p', { class: 'muted', text: `Searches every ${every(j.watchEveryMs ?? 30_000)} until the journey day ends. When a seat frees up the bot holds it and asks you for the OTP.` }),
+          el('div', { class: 'row-actions' }, cancel));
+      }
       case 'booking':
         return el('div', { class: 'action hot' }, el('h4', { text: 'Grabbing seats' }), el('p', { class: 'muted', text: j.note }));
       case 'reserved':

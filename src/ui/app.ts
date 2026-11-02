@@ -3,7 +3,7 @@
 import type { UiPush, UiState } from '../shared/protocol.js';
 import { alertFor, initAlerts } from './alerts.js';
 import { api, setToken, token } from './api.js';
-import { BookingsColumn } from './bookings.js';
+import { BookingsColumn, stageOf } from './bookings.js';
 import { el, fmtRemaining } from './components.js';
 import { PlanColumn } from './search.js';
 
@@ -56,7 +56,11 @@ function applyState(s: UiState): void {
   plan.setState(s);
   bookings.setState(s);
   const dot = document.querySelector('.tab-dot') as HTMLElement | null;
-  if (dot) dot.hidden = !bookings.hasActive();
+  if (dot) {
+    // Pulsing violet while a booking runs; red when one needs you.
+    dot.hidden = !bookings.hasActive();
+    dot.classList.toggle('needs', s.accounts.some((a) => stageOf(a).attention));
+  }
   void loadStations();
 }
 

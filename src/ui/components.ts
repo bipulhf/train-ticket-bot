@@ -39,18 +39,49 @@ export function fmtRemaining(ms: number): string {
   return h > 0 ? `${h}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
 }
 
+/**
+ * Run `tick` now and every second while `node` is on the page. `tick` returns true when finished.
+ * The first tick runs before the caller attaches the node, so detachment only stops the timer after the
+ * node has been seen on the page (or after 5 s if it never is).
+ */
+function everySecond(node: HTMLElement, tick: () => boolean): void {
+  let seen = false;
+  const born = Date.now();
+  const run = () => {
+    if (node.isConnected) seen = true;
+    else if (seen || Date.now() - born > 5000) { window.clearInterval(timer); return; }
+    if (tick()) window.clearInterval(timer);
+  };
+  const timer = window.setInterval(run, 1000);
+  run();
+}
+
 /** Countdown pill that updates itself every second. */
 export function countdown(deadline: number, label: string, hotUnderMs = 60_000): HTMLElement {
   const node = el('span', { class: 'countdown' });
-  const tick = () => {
+  everySecond(node, () => {
     const left = deadline - Date.now();
     node.textContent = `${label} ${fmtRemaining(left)}`;
     node.classList.toggle('late', left < hotUnderMs);
-    if (left <= 0 || !node.isConnected) window.clearInterval(timer);
-  };
-  const timer = window.setInterval(tick, 1000);
-  tick();
+    return left <= 0;
+  });
   return node;
+}
+
+/** Plain "00:23" that counts down to `at`, then shows `doneText`. */
+export function ticker(at: number, doneText: string): HTMLElement {
+  const node = el('span');
+  everySecond(node, () => {
+    const left = at - Date.now();
+    node.textContent = left > 0 ? fmtRemaining(left) : doneText;
+    return left <= 0;
+  });
+  return node;
+}
+
+/** Pulsing badge for work the bot is doing right now. */
+export function liveBadge(label: string): HTMLElement {
+  return el('span', { class: 'live' }, el('span', { class: 'live-dot', 'aria-hidden': 'true' }), label);
 }
 
 /** Four single-digit boxes with paste and auto-advance; calls onComplete with the code. */

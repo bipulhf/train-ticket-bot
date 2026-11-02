@@ -193,11 +193,14 @@ export class BookingJob {
       this.check();
       if (now() >= endAt) throw new Error('journey day is over and no seat freed up');
       checks++;
-      this.set('watching', `check ${checks}, every ${every(everyMs)}`);
+      v.checks = checks;
+      v.nextCheckAt = null;
+      this.set('watching', 'checking now');
       if (!(await this.ctx.ensureLoggedIn(now() + everyMs + 10 * 60_000))) throw new Error('not logged in');
       this.watchSearchFailed = false;
       const held = await this.tryHold(() => this.searchOnce());
       failures = this.watchSearchFailed ? failures + 1 : 0;
+      v.lastCheckAt = now();
       let wait = Math.min(everyMs * 2 ** failures, WATCH_MAX_BACKOFF_MS);
       if (held === 'locked') {
         wait = Math.max(wait, WATCH_LOCKED_WAIT_MS);
@@ -214,7 +217,8 @@ export class BookingJob {
         }
       }
       wait = Math.round(wait * (0.8 + Math.random() * 0.4));
-      this.set('watching', failures ? `search failed ${failures}×, next check ${formatDhaka(now() + wait)}` : `next check ${formatDhaka(now() + wait)}`);
+      v.nextCheckAt = now() + wait;
+      this.set('watching', failures ? `last ${failures === 1 ? 'search' : `${failures} searches`} failed, waiting longer` : '');
       await this.pause(wait);
     }
   }

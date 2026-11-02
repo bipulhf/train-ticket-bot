@@ -7,7 +7,7 @@ import type { ChatKind, ChatMessage } from '../shared/protocol.js';
 import { ACTIVITY_ACTIONS, activityAction } from './activity-actions.js';
 import { commandOutput } from './activity-output.js';
 import { api, withToken } from './api.js';
-import { countdown, el, pill, toast } from './components.js';
+import { countdown, el, liveBadge, pill, toast } from './components.js';
 import { fmtDhaka } from './format.js';
 
 type Filter = 'all' | 'needs' | 'milestones' | 'errors';
@@ -205,7 +205,7 @@ export class Activity {
     const day = this.dayLabel(first);
     s.head.replaceChildren(
       el('span', { class: 'ev-session-title' }, s.start ? `${str(d['from'])} → ${str(d['to'])}` : 'Account activity', s.start ? el('span', { class: 'muted', text: ` · ${str(d['date'])}` }) : null),
-      ...(outcome ? [pill(outcome[0], outcome[1])] : []),
+      ...(outcome ? [outcome[1] === 'accent' ? liveBadge(outcome[0]) : pill(outcome[0], outcome[1])] : []),
       el('span', { class: 'ev-session-meta', title: fmtDhaka(first), text: day === 'Today' ? clock(first) : `${day}, ${clock(first)}` }));
   }
 
