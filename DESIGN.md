@@ -28,7 +28,7 @@ Hanken Grotesk (Google Fonts) for everything, JetBrains Mono for times, prices, 
 
 ## Spacing and Layout
 
-4 px base. Rhythm: 4, 8, 12, 16, 24, 32, 48. Page max width 1280 px. Mobile-first breakpoints at 640, 768, 1024 and 1280 px; the navigation centres at 1328 px to retain 24 px side gutters. From 1024 px, search and results use 7/12 of the workspace and bookings use 5/12. Narrower screens use Plan and Bookings tabs; Bookings opens by default when a job is active. The app bar aligns to the same 1280 px content width.
+4 px base. Rhythm: 4, 8, 12, 16, 24, 32, 48. One screen at a time on every size: Plan and Bookings are tabs in the app bar (centred from 640 px), and Bookings opens by default when a job is active or right after scheduling. Content is a single column, max width 960 px; the app bar aligns to the same width. Breakpoints at 640 and 1024 px.
 
 ## Components
 

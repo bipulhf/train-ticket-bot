@@ -1,5 +1,5 @@
-// Web UI entry: auth, live state over WebSocket, two columns (Plan, Bookings),
-// tabs on narrow screens, next-opening countdown.
+// Web UI entry: auth, live state over WebSocket, Plan and Bookings as tabs
+// (one screen at a time on every size), next-opening countdown.
 import type { UiPush, UiState } from '../shared/protocol.js';
 import { alertFor, initAlerts } from './alerts.js';
 import { api, setToken, token } from './api.js';
