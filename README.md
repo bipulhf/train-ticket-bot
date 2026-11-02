@@ -78,7 +78,7 @@ browser start|stop|restart
 
 `now` books immediately (date already open). `autogo` skips the `go` confirmation.
 
-`watch` is for trains that are already sold out. The bot searches every 5 minutes from now until the end of the journey day. When a seat in one of your classes frees up, it holds it and continues exactly like a normal booking: OTP, `go`, bKash link. If you do not answer before the 5-minute hold runs out, it goes back to watching; after three unanswered holds it stops. In the plan form this is the "Keep checking every 5 minutes" switch.
+`watch` is for trains that are already sold out. The bot searches every 30 seconds (±20% jitter, so several accounts on one IP do not search in lockstep) from now until the end of the journey day. A failed or rate-limited search doubles the wait, up to 5 minutes, and the normal pace returns after the next good search. When a seat in one of your classes frees up, it holds it and continues exactly like a normal booking: OTP, `go`, bKash link. If you do not answer before the 5-minute hold runs out, it goes back to watching; after three unanswered holds it stops. In the plan form this is the "Watch a sold-out train" switch.
 
 ### Alerts
 
@@ -153,7 +153,7 @@ Then open `http://127.0.0.1:3000` on your computer. Check that the account repor
 | `ntfyServer` | ntfy server for phone alerts; defaults to `https://ntfy.sh` |
 | `ntfyToken` | access token for a private ntfy server (optional) |
 | `ntfyPaymentLink` | put the one-time bKash link in the push so a tap opens it; keep `false` on public ntfy.sh |
-| `watchIntervalMs` | how often a `watch` job searches; defaults to `300000`, or 5 minutes, minimum 1 minute |
+| `watchIntervalMs` | how often a `watch` job searches; defaults to `30000`, or 30 seconds, minimum 15 seconds |
 | `accounts[]` | `id`, `label`, `mobile`, `password`, `bkashWallet`, `passengers[{name,type}]`, `ntfyTopic` (written on first start as `trainbot_<label>`, e.g. `trainbot_bipul`; `""` turns that account's phone alerts off) |
 
 Passwords are stored in plain text in this file. Keep the data directory private.

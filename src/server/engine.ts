@@ -273,7 +273,7 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
   }
 
   announceJob(spec: JobView): void {
-    const when = spec.watchEveryMs ? `now and every ${Math.round(spec.watchEveryMs / 60_000)} min until seats free up` : spec.openAt <= now() ? 'now' : `at ${formatDhaka(spec.openAt)}`;
+    const when = spec.watchEveryMs ? `now and every ${spec.watchEveryMs < 60_000 ? `${Math.round(spec.watchEveryMs / 1000)} s` : `${Math.round(spec.watchEveryMs / 60_000)} min`} until seats free up` : spec.openAt <= now() ? 'now' : `at ${formatDhaka(spec.openAt)}`;
     this.say(spec.accountId, `Booking planned: ${spec.seats} x ${spec.classes.join('/')} ${spec.from} to ${spec.to} on ${spec.date}${spec.train ? `, train ${spec.train}` : ''}. Runs ${when}. Passengers: ${spec.passengers.map((p) => p.name).join(', ')}.`, undefined, undefined,
       { type: 'job.created', data: { id: spec.id, from: spec.from, to: spec.to, date: spec.date, seats: spec.seats, classes: spec.classes, train: spec.train, openAt: spec.openAt, passengers: spec.passengers.map((p) => p.name) } }, 'success');
   }

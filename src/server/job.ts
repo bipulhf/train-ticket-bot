@@ -14,6 +14,15 @@ const HOLD_MS = 300_000;
 const LOCK_RE = /purchase process is on-going/i;
 /** Watch jobs give up after this many seat holds ran out with no answer from the user. */
 const MAX_MISSED_HOLDS = 3;
+/** Watch searches back off up to this after failed or rate-limited searches. */
+const WATCH_MAX_BACKOFF_MS = 5 * 60_000;
+/** An account locked by an unpaid booking stays locked ~15 min; no point checking faster than this. */
+const WATCH_LOCKED_WAIT_MS = 3 * 60_000;
+
+/** "30 s", "1 min", "5 min". */
+function every(ms: number): string {
+  return ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min`;
+}
 
 export interface JobContext {
   rail: RailClient;
@@ -113,7 +122,12 @@ export class BookingJob {
     this.set('preparing', 'connecting to browser');
     await this.prepare();
     this.check();
-    if (v.watchEveryMs) { await this.watch(v.watchEveryMs); return; }
+    if (v.watchEveryMs) {
+      // Jobs saved before an interval change pick up the configured value on resume.
+      v.watchEveryMs = this.ctx.cfg.watchIntervalMs;
+      await this.watch(v.watchEveryMs);
+      return;
+    }
 
     if (v.openAt - 3000 > now()) {
       this.set('waiting_open', `sale opens ${formatDhaka(v.openAt)}`);
@@ -164,36 +178,49 @@ export class BookingJob {
     await this.paymentStep();
   }
 
-  /** Search every `everyMs` until seats free up, then book. A hold that runs out unanswered goes back to watching. */
+  /**
+   * Search every `everyMs` (with ±20% jitter so several accounts on one IP do not fire together) until seats
+   * free up, then book. Failed or rate-limited searches double the wait up to WATCH_MAX_BACKOFF_MS.
+   * A hold that runs out unanswered goes back to watching.
+   */
   private async watch(everyMs: number): Promise<void> {
     const v = this.view;
     const endAt = journeyDayEnd(v.date) ?? now();
-    const mins = Math.round(everyMs / 60_000);
     let checks = 0;
     let missed = 0;
+    let failures = 0;
     for (;;) {
       this.check();
       if (now() >= endAt) throw new Error('journey day is over and no seat freed up');
       checks++;
-      this.set('watching', `check ${checks}, every ${mins} min`);
+      this.set('watching', `check ${checks}, every ${every(everyMs)}`);
       if (!(await this.ctx.ensureLoggedIn(now() + everyMs + 10 * 60_000))) throw new Error('not logged in');
+      this.watchSearchFailed = false;
       const held = await this.tryHold(() => this.searchOnce());
-      if (held === 'locked') this.say(`Account is locked by an unpaid booking. Checking again in ${mins} min.`);
-      else if (held) {
+      failures = this.watchSearchFailed ? failures + 1 : 0;
+      let wait = Math.min(everyMs * 2 ** failures, WATCH_MAX_BACKOFF_MS);
+      if (held === 'locked') {
+        wait = Math.max(wait, WATCH_LOCKED_WAIT_MS);
+        this.say(`Account is locked by an unpaid booking. Checking again in ${every(wait)}.`);
+      } else if (held) {
         try { await this.checkout(held); return; } catch (e) {
           if (!(e instanceof HoldExpired)) throw e;
           missed++;
           if (missed >= MAX_MISSED_HOLDS) throw new Error(`seats were held ${missed} times with no answer; stopped watching`);
           this.otpWaiter = null; this.goWaiter = null;
           v.reserved = []; v.holdExpiresAt = null; v.fare = null;
-          this.say(`The seat hold ran out before you answered. Back to watching every ${mins} min.`);
+          this.say(`The seat hold ran out before you answered. Back to watching every ${every(everyMs)}.`);
           await this.ctx.rail.openSearch(v.from, v.to, v.date, v.classes[0] ?? 'S_CHAIR', 'full').catch(() => undefined);
         }
       }
-      this.set('watching', `next check ${formatDhaka(now() + everyMs)}`);
-      await this.pause(everyMs + Math.floor(Math.random() * 20_000) - 10_000);
+      wait = Math.round(wait * (0.8 + Math.random() * 0.4));
+      this.set('watching', failures ? `search failed ${failures}×, next check ${formatDhaka(now() + wait)}` : `next check ${formatDhaka(now() + wait)}`);
+      await this.pause(wait);
     }
   }
+
+  /** Set by searchOnce when the railway search errored or rate-limited, so watch() can back off. */
+  private watchSearchFailed = false;
 
   /** One search for the watch loop; null when nothing matches. */
   private async searchOnce(): Promise<Target | null> {
@@ -202,7 +229,11 @@ export class BookingJob {
     const fail = (e: unknown) => ({ ok: false, status: 0, trains: [], error: String(e) });
     let r = await this.ctx.rail.search(v.from, v.to, v.date, cls).catch(fail);
     if (r.status === 401 && (await this.ctx.ensureLoggedIn(now() + 3600_000, true))) r = await this.ctx.rail.search(v.from, v.to, v.date, cls).catch(fail);
-    if (!r.ok) { this.log.warn(`watch search failed (${r.status}): ${r.error ?? ''}`); return null; }
+    if (!r.ok) {
+      this.watchSearchFailed = true;
+      this.log.warn(`watch search failed (${r.status}): ${r.error ?? ''}`);
+      return null;
+    }
     const target = this.chooseTarget(r.trains);
     if (target) this.ctx.event('open.detected', { train: target.train.tripNumber, cls: target.cls }, `Seats free: ${target.train.tripNumber} ${target.cls}.`, 'success');
     return target;
