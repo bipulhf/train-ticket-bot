@@ -42,6 +42,21 @@ export function avatarHue(label: string): number {
   return AVATAR_HUES[h % AVATAR_HUES.length] ?? 300;
 }
 
+/** Colour group for a booking stage; CSS maps each to one hue (see [data-stage] in app.css). */
+export type StageKey = 'idle' | 'off' | 'armed' | 'search' | 'hold' | 'needs' | 'done' | 'failed' | 'cancelled';
+
+export function stageKey(acc: AccountView): StageKey {
+  if (acc.browser !== 'up' || !acc.connected) return 'off';
+  if (!acc.loggedIn) return 'needs';
+  const st = acc.job?.state;
+  if (!st) return 'idle';
+  if (st === 'scheduled' || st === 'waiting_open') return 'armed';
+  if (st === 'preparing' || st === 'polling' || st === 'watching') return 'search';
+  if (st === 'booking' || st === 'reserved' || st === 'passengers' || st === 'confirming') return 'hold';
+  if (st === 'awaiting_otp' || st === 'awaiting_go' || st === 'awaiting_payment') return 'needs';
+  return st;
+}
+
 export function stageOf(acc: AccountView): { text: string; tone: '' | 'ok' | 'warn' | 'bad' | 'accent'; attention: boolean } {
   const j = acc.job;
   if (acc.browser !== 'up' || !acc.connected) return { text: acc.browser === 'starting' ? 'Browser starting' : 'Browser off', tone: 'bad', attention: false };
@@ -126,7 +141,7 @@ export class BookingsColumn {
     if (!s) return;
     for (const acc of s.accounts) {
       const st = stageOf(acc);
-      this.rail.append(el('button', { type: 'button', role: 'tab', 'aria-selected': String(acc.id === this.selected), class: `acct ${acc.id === this.selected ? 'is-on' : ''} ${st.attention ? 'needs' : ''}`, onclick: () => this.select(acc.id) },
+      this.rail.append(el('button', { type: 'button', role: 'tab', 'data-stage': stageKey(acc), 'aria-selected': String(acc.id === this.selected), class: `acct ${acc.id === this.selected ? 'is-on' : ''} ${st.attention ? 'needs' : ''}`, onclick: () => this.select(acc.id) },
         el('span', { class: 'avatar', style: `--h:${avatarHue(acc.label)}`, text: initials(acc.label) }),
         el('span', { class: 'acct-text' }, el('span', { class: 'acct-name', text: acc.label }), el('span', { class: `acct-stage ${st.tone} ${acc.job && RUNNING.includes(acc.job.state) ? 'is-live' : ''}`, text: st.text })),
         st.attention ? el('span', { class: 'needs-dot', 'aria-label': 'needs you' }) : null));
@@ -160,6 +175,7 @@ export class BookingsColumn {
       confirming: 'Confirming with the railway',
     } as Partial<Record<JobState, string>>)[j.state] ?? null;
     this.activities.get(acc.id)?.setWorking(working);
+    card.dataset['stage'] = stageKey(acc);
     this.renderHead(card.querySelector('.booking-head') as HTMLElement, acc);
     this.renderBody(card.querySelector('.booking-body') as HTMLElement, acc);
     this.renderSettings(card.querySelector('.acct-more-body') as HTMLElement, acc);

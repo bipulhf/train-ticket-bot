@@ -2,25 +2,28 @@
 
 ## Visual Theme
 
-Quiet and organised. Tinted near-white canvas, white panels with one hairline border, ink pills for primary actions. No hero, no decorative tiles: the page opens straight on the trip planner and the bookings. Colour appears only where it carries state (on sale, held, needs you, failed). Flight-search structure: search panel, result rows with price and seats, linear stepper per booking.
+Organised and colour-coded. Tinted near-white canvas, white panels with one hairline border, indigo pills for primary actions. No hero, no decorative tiles: the page opens straight on the trip planner or the bookings. Colour always means something: indigo is action and selection, and each booking stage has its own hue. Flight-search structure: search panel, result rows with price and seats, linear stepper per booking.
 
 Scene: a bright room at 07:58, phone in hand; or a laptop in the evening. Light surfaces keep SMS-reading and screen-reading in the same brightness range.
 
 ## Color
 
-OKLCH tokens, neutrals tinted toward hue 285.
+OKLCH tokens, neutrals tinted toward hue 285. Colour-coded: indigo means "you can act or you chose this", and every booking stage has its own hue, used the same way everywhere (account chip, card top edge, stepper's current step, next-action box, live badge, Activity section pill, timeline dots). State words always accompany the colour.
 
-| Token | Use |
-|---|---|
-| `--bg` / `--surface` / `--surface-2` | canvas and footers, panels, quiet fills (idle next-action box, selected filter) |
-| `--line` / `--line-strong` | hairlines, input and chip borders |
-| `--ink` / `--muted` / `--on-ink` | text, primary buttons, selected states; secondary text |
-| `--accent` / `--accent-soft` | focus ring, links, "in progress" pill, current-step halo |
-| `--ok` / `--ok-soft` / `--ok-dot` | on sale, seats held, done steps, ticket |
-| `--warn` / `--warn-soft` / `--warn-dot` | needs you: OTP, confirm and pay boxes, account attention ring |
-| `--bad` / `--bad-soft` / `--bad-dot` | errors, failed booking, countdown near deadline |
+| Token | Hue | Use |
+|---|---|---|
+| `--bg` / `--surface` / `--surface-2`, `--line*`, `--ink`, `--muted` | 285, near-neutral | canvas, panels, text |
+| `--primary` (+ `-hover`, `-soft`, `-ink`) | indigo 268 | primary buttons, selected chips/days/fares/filters, active tab, switches, brand mark, links, focus ring |
+| `--armed*` | sky 225 | Armed (scheduled, waiting for 08:00), "Booking planned" dot, Status action |
+| `--search*` (alias `--accent`) | magenta 315 | Searching (preparing, polling, watching), Running badge, in-progress Activity section |
+| `--hold*` | teal 185 | Holding seats (booking, reserved, passengers, confirming), seat chips, seats-found dots |
+| `--warn*` | amber 72 | Needs you (OTP, confirm, pay), logged out, opens-soon days, urgent modals |
+| `--ok*` | green 150 | Ticket issued, done steps, on-sale days, logged in, success dots |
+| `--bad*` | red 28 | Failed, browser off, sold out, errors, destructive confirmations |
 
-Strategy: Restrained. Neutrals plus ink do the work; the three state colours each have one job and never decorate.
+Each stage token has three steps: base (fills and dots), `-soft` (backgrounds) and `-ink` (text on soft). `[data-stage]` on a chip, card or Activity section sets `--st`, `--st-soft`, `--st-ink` so components colour themselves from the stage.
+
+Strategy: Full palette, each colour with one job.
 
 ## Typography
 

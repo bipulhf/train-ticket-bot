@@ -200,9 +200,10 @@ export class Activity {
       : isLast ? ['In progress', 'accent'] : ['Ended', ''];
     const first = s.msgs[0]?.ts ?? Date.now();
     const day = this.dayLabel(first);
+    s.root?.setAttribute('data-stage', !outcome ? 'idle' : outcome[0] === 'Ticket issued' ? 'done' : outcome[0] === 'Failed' ? 'failed' : outcome[1] === 'accent' ? 'search' : 'cancelled');
     s.head.replaceChildren(
       el('span', { class: 'ev-session-title' }, s.start ? `${str(d['from'])} → ${str(d['to'])}` : 'Account activity', s.start ? el('span', { class: 'muted', text: ` · ${str(d['date'])}` }) : null),
-      ...(outcome ? [outcome[1] === 'accent' ? liveBadge(outcome[0]) : pill(outcome[0], outcome[1])] : []),
+      ...(outcome ? [outcome[1] === 'accent' ? liveBadge(outcome[0]) : el('span', { class: 'stage-pill', text: outcome[0] })] : []),
       el('span', { class: 'ev-session-meta', title: fmtDhaka(first), text: day === 'Today' ? clock(first) : `${day}, ${clock(first)}` }));
   }
 

@@ -10,7 +10,7 @@ export const ACTIVITY_ACTIONS = [
 
 export function activityAction(command: string, label: string, description: string, send: (command: string) => Promise<unknown>, icon = ''): HTMLButtonElement {
   const button = el('button', {
-    class: 'activity-action', type: 'button', title: description,
+    class: 'activity-action', type: 'button', title: description, 'data-cmd': command.split(' ')[0],
     onclick: async () => {
       button.disabled = true;
       button.setAttribute('aria-busy', 'true');
