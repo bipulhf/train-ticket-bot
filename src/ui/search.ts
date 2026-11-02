@@ -144,7 +144,7 @@ export class PlanColumn {
       const d = new Date(iso + 'T00:00:00Z');
       const dayOf = (t: number) => Math.floor((t + 6 * 3600_000) / 86400_000);
       const inDays = dayOf(open) - dayOf(now);
-      const status = !allowed ? 'not yet' : open <= now ? 'on sale' : inDays === 0 ? 'opens today 08:00' : inDays === 1 ? 'opens tomorrow 08:00' : `opens ${fmtDhaka(open, false).split(',')[0]}`;
+      const status = !allowed ? 'not yet' : open <= now ? 'on sale' : inDays === 0 ? 'opens today 8 AM' : inDays === 1 ? 'opens tomorrow 8 AM' : `opens ${fmtDhaka(open, false).split(',')[0]}`;
       const btn = el('button', { type: 'button', role: 'radio', 'aria-checked': String(this.draft.iso === iso), class: `day ${this.draft.iso === iso ? 'is-on' : ''} ${!allowed ? 'is-off' : open <= now ? 'is-open' : 'is-soon'}`, disabled: !allowed,
         onclick: () => { this.draft.iso = iso; this.drawDays(); this.renderPlan(); } },
         el('span', { class: 'wd', text: d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }) }),
@@ -268,7 +268,7 @@ export class PlanColumn {
     this.accountLabel.textContent = `Book with · each account books ${total} seat${total > 1 ? 's' : ''}`;
     this.accountPicks.replaceChildren(...picks.childNodes);
     const note = d.watch ? 'Starts now. You get an OTP request when a seat is held.'
-      : isOpen ? 'Runs now on each selected account.' : 'Logs in fresh 5 minutes before 08:00 BST and starts polling 3 seconds before.';
+      : isOpen ? 'Runs now on each selected account.' : 'Logs in fresh 5 minutes before 8:00 AM BST and starts polling 3 seconds before.';
     this.planActions.replaceChildren(cta, el('span', { class: 'note', text: note }));
   }
 

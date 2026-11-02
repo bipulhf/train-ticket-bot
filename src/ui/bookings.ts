@@ -5,7 +5,7 @@ import type { AccountView, ChatMessage, JobState, JobView, UiState } from '../sh
 import { Activity } from './activity.js';
 import { api, withToken } from './api.js';
 import { countdown, el, liveBadge, otpInput, pill, ticker, toast } from './components.js';
-import { fmtDhaka } from './format.js';
+import { clockDhaka, fmtDhaka } from './format.js';
 
 const STEPS: { label: string; states: JobState[] }[] = [
   { label: 'Armed', states: ['scheduled', 'preparing', 'waiting_open'] },
@@ -25,8 +25,7 @@ function every(ms: number): string {
 /** States where the bot is working on its own; the next-action box shows a live badge. */
 const RUNNING: JobState[] = ['scheduled', 'waiting_open', 'preparing', 'polling', 'watching', 'booking', 'reserved', 'passengers', 'confirming'];
 
-/** "14:55:10" in the browser's time zone. */
-const clockSec = (ts: number): string => new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const clockSec = (ts: number): string => clockDhaka(ts, true);
 
 const ACTIVE: JobState[] = ['scheduled', 'preparing', 'waiting_open', 'polling', 'watching', 'booking', 'reserved', 'awaiting_otp', 'passengers', 'awaiting_go', 'confirming', 'awaiting_payment'];
 

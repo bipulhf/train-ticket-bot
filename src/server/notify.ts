@@ -1,7 +1,7 @@
 // Phone alerts through ntfy (ntfy.sh or a self-hosted server) for the moments
 // that need the owner: OTP, final "go", bKash link, Cloudflare click, outcome.
 import type { JobView } from '../shared/protocol.js';
-import { formatDhaka } from './clock.js';
+import { formatDhakaTime } from './clock.js';
 import type { AppConfig } from './config.js';
 import { logger } from './log.js';
 
@@ -20,7 +20,7 @@ export interface Push {
 export function pushFor(type: string, data: Record<string, unknown>, label: string, job: JobView | null, cfg: AppConfig): Push | null {
   const trip = job ? `${job.from} → ${job.to}, ${job.date}. ` : '';
   const seats = job?.reserved.length ? `Seats ${job.reserved.join(', ')}. ` : '';
-  const deadline = typeof data['deadline'] === 'number' ? ` before ${formatDhaka(data['deadline']).slice(11, 16)}` : '';
+  const deadline = typeof data['deadline'] === 'number' ? ` before ${formatDhakaTime(data['deadline'])}` : '';
   switch (type) {
     case 'otp.sent':
       return { title: `${label}: OTP needed`, message: `${trip}${seats}Type the SMS code into the bot${deadline}.`, priority: 5, tags: ['rotating_light'] };

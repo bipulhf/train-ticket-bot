@@ -317,11 +317,11 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .ev-session-title .muted { font-weight: 400; }
 .ev-session-meta { margin-left: auto; color: var(--muted); font: 0.75rem var(--mono); }
 .ev-session-body { padding-bottom: 0.75rem; }
-.ev-day { margin: 0.5rem 0 0.25rem 3.25rem; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.ev-day { margin: 0.5rem 0 0.25rem 4.75rem; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 
 /* One event: time, a dot on a vertical rail, then the content */
-.event { position: relative; display: grid; grid-template-columns: 2.75rem 1.25rem minmax(0, 1fr); gap: 0 0.5rem; align-items: start; padding: 0.375rem 0; font-size: 0.875rem; }
-.event::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(2.75rem + 0.5rem + 0.625rem - 0.5px); width: 1px; background: var(--line); }
+.event { position: relative; display: grid; grid-template-columns: 4.25rem 1.25rem minmax(0, 1fr); gap: 0 0.5rem; align-items: start; padding: 0.375rem 0; font-size: 0.875rem; }
+.event::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(4.25rem + 0.5rem + 0.625rem - 0.5px); width: 1px; background: var(--line); }
 .ev-session-body > .event:first-child::before, .ev-day + .event::before { top: 0.875rem; }
 .ev-session-body > .event:last-child::before { bottom: calc(100% - 0.875rem); }
 .ev-time { padding-top: 0.125rem; color: var(--muted); font: 0.75rem var(--mono); text-align: right; white-space: nowrap; }

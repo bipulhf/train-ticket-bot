@@ -39,7 +39,7 @@ async function loadStations(): Promise<void> {
 }
 
 function nextOpening(): number {
-  // 08:00 Bangladesh time (UTC+6) today or tomorrow.
+  // 8:00 AM Bangladesh time (UTC+6) today or tomorrow.
   const now = Date.now();
   const dayStartUtc = Math.floor((now + 6 * 3600_000) / 86400_000) * 86400_000 - 6 * 3600_000;
   const today8 = dayStartUtc + 8 * 3600_000;

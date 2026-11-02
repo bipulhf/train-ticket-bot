@@ -36,7 +36,7 @@ export type Command =
 export const HELP = [
   'Commands:',
   'book from=Dhaka to=Rajshahi date=18-Oct-2026 class=SNIGDHA,S_CHAIR seats=2 [train="SILK CITY EXPRESS (753)"] [names="Rahim Uddin,Karim Mia"] [child=0] [autogo] [now] [watch]',
-  '  schedules for 08:00 BST ten days before the journey; "now" books immediately.',
+  '  schedules for 8:00 AM BST ten days before the journey; "now" books immediately.',
   '  add "watch" to search every 30 seconds until seats free up, then book.',
   'search from=Dhaka to=Joydebpur date=09-Oct-2026 class=S_CHAIR   dry search, shows availability',
   'otp 1234      booking OTP from your SMS',

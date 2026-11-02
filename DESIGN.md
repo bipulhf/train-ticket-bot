@@ -24,7 +24,7 @@ Strategy: Restrained. Neutrals plus ink do the work; the three state colours eac
 
 ## Typography
 
-Hanken Grotesk (Google Fonts) for everything, JetBrains Mono for times, prices, seat numbers, countdowns and commands. System sans fallback. Tabular numerals for times, prices and countdowns. Body is 1rem with 1.5 line-height; labels and metadata use 0.8125–0.875rem. Section headings are 1.25rem. Weights 400, 500, 600 and 700.
+Hanken Grotesk (Google Fonts) for everything, JetBrains Mono for times, prices, seat numbers, countdowns and commands. System sans fallback. Tabular numerals for times, prices and countdowns. Clock times are always 12-hour Bangladesh time ("2:55 PM", "8:00 AM BST"); durations and countdowns stay `mm:ss`. Body is 1rem with 1.5 line-height; labels and metadata use 0.8125–0.875rem. Section headings are 1.25rem. Weights 400, 500, 600 and 700.
 
 ## Spacing and Layout
 

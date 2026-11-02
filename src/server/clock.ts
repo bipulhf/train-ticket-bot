@@ -38,7 +38,7 @@ export function normaliseJourneyDate(s: string): string | null {
   return t === null ? null : formatJourneyDate(t);
 }
 
-/** Sale opens 10 days before the journey at 08:00 Bangladesh time. */
+/** Sale opens 10 days before the journey at 8:00 AM Bangladesh time. */
 export function saleOpenAt(journeyDate: string, daysAhead = 10, hourBst = 8): number | null {
   const d = parseJourneyDate(journeyDate);
   if (d === null) return null;
@@ -51,10 +51,18 @@ export function journeyDayEnd(journeyDate: string): number | null {
   return d === null ? null : d + 86400000 - DHAKA_OFFSET_MS;
 }
 
+/** "3:01 PM" in Bangladesh time. */
+export function formatDhakaTime(ts: number): string {
+  const d = new Date(ts + DHAKA_OFFSET_MS);
+  const h = d.getUTCHours();
+  return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
 export function formatDhaka(ts: number): string {
   const d = new Date(ts + DHAKA_OFFSET_MS);
   const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} BST`;
+  const h = d.getUTCHours();
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${h % 12 || 12}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} ${h < 12 ? 'AM' : 'PM'} BST`;
 }
 
 /** Measure railway server clock offset from the Date header of a cheap request. */

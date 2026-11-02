@@ -8,7 +8,7 @@ import { ACTIVITY_ACTIONS, activityAction } from './activity-actions.js';
 import { commandOutput } from './activity-output.js';
 import { api, withToken } from './api.js';
 import { countdown, el, liveBadge, pill, toast } from './components.js';
-import { fmtDhaka } from './format.js';
+import { clockDhaka, fmtDhaka, to12h } from './format.js';
 
 type Filter = 'all' | 'needs' | 'milestones' | 'errors';
 const FILTERS: { key: Filter; label: string }[] = [{ key: 'all', label: 'All' }, { key: 'needs', label: 'Needs you' }, { key: 'milestones', label: 'Milestones' }, { key: 'errors', label: 'Errors' }];
@@ -21,10 +21,7 @@ export function classifyText(t: string): ChatKind {
   return 'info';
 }
 
-/** 24-hour "14:55". */
-function clock(ts: number): string {
-  return new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-}
+const clock = (ts: number): string => clockDhaka(ts);
 
 const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v));
 const arr = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
@@ -222,6 +219,7 @@ export class Activity {
   }
 
   private row(m: ChatMessage): HTMLElement {
+    m = { ...m, text: to12h(m.text) };
     const kind = this.kindOf(m);
     const rich = (m.event ? this.rich(m) : null) ?? commandOutput(m, this.send);
     const glyph = kind === 'success' ? '✓' : kind === 'warn' ? '!' : kind === 'error' ? '×' : kind === 'user' ? '›' : '';

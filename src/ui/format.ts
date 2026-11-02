@@ -2,15 +2,30 @@
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DHAKA_MS = 6 * 3600_000;
 
-export function fmtDhaka(ts: number, withSeconds = true): string {
+/** 12-hour Bangladesh time: "2:55 PM", or "2:55:07 PM" with seconds. */
+export function clockDhaka(ts: number, withSeconds = false): string {
   const d = new Date(ts + DHAKA_MS);
   const p = (n: number) => String(n).padStart(2, '0');
-  const t = `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}${withSeconds ? ':' + p(d.getUTCSeconds()) : ''}`;
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${t}`;
+  const h = d.getUTCHours();
+  return `${h % 12 || 12}:${p(d.getUTCMinutes())}${withSeconds ? ':' + p(d.getUTCSeconds()) : ''} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** "2 Nov 2026, 2:55:07 PM" in Bangladesh time. */
+export function fmtDhaka(ts: number, withSeconds = true): string {
+  const d = new Date(ts + DHAKA_MS);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${clockDhaka(ts, withSeconds)}`;
+}
+
+/** Rewrite 24-hour times in older saved messages ("2026-11-03 02:55:07 BST") as 12-hour ("2026-11-03 2:55:07 AM BST"). */
+export function to12h(text: string): string {
+  return text.replace(/\b(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})(:\d{2})? BST/g, (_, date: string, hh: string, mm: string, ss: string | undefined) => {
+    const h = Number(hh);
+    return `${date} ${h % 12 || 12}:${mm}${ss ?? ''} ${h < 12 ? 'AM' : 'PM'} BST`;
+  });
 }
 
 export function fmtTime(ts: number): string {
-  return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return clockDhaka(ts);
 }
 
 /** "2026-10-18" (input[type=date]) to "18-Oct-2026". */
@@ -20,7 +35,7 @@ export function isoToJourney(iso: string): string | null {
   return `${m[3]}-${MONTHS[Number(m[2]) - 1]}-${m[1]}`;
 }
 
-/** Sale opening for a journey date given as ISO: 08:00 BST ten days earlier. */
+/** Sale opening for a journey date given as ISO: 8:00 AM BST ten days earlier. */
 export function saleOpenFromIso(iso: string): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return null;
