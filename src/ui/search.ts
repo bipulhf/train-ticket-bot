@@ -1,6 +1,7 @@
 // Plan column: flight-style search, result rows, and the plan summary that
 // schedules one job per chosen account.
 import type { AccountView, JobView, Passenger, SearchResult, TrainSummary, UiState } from '../shared/protocol.js';
+import { openAddAccount } from './add-account.js';
 import { api } from './api.js';
 import { countdown, el, toast } from './components.js';
 import { fmtDhaka, isoToJourney, saleOpenFromIso, todayIsoDhaka } from './format.js';
@@ -254,6 +255,7 @@ export class PlanColumn {
       const on = d.accounts.has(a.id);
       picks.append(el('button', { type: 'button', class: `chip ${on ? 'is-on' : ''}`, onclick: () => { if (on) d.accounts.delete(a.id); else d.accounts.add(a.id); this.renderPlan(); } }, a.label, el('span', { class: 'muted', text: a.loggedIn ? '' : ' (logged out)' })));
     }
+    picks.append(el('button', { type: 'button', class: 'chip chip-add', onclick: openAddAccount }, '+ Add account'));
     const cta = el('button', { class: 'btn btn-primary btn-lg', type: 'button', disabled: !ready || d.accounts.size === 0, onclick: () => void this.schedule() }, d.watch ? 'Start watching' : isOpen ? 'Book now' : 'Schedule for opening');
 
     this.planHead.replaceChildren(el('h3', { text: 'Your plan' }), ...(open ? [isOpen ? el('span', { class: 'pill ok', text: 'Sale open now' }) : countdown(open, 'Opens in', 10 * 60_000)] : []));

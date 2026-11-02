@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 900" fill="none" stroke="#2b2838" stroke-opacity="0.12" stroke-width="1.4" stroke-linecap="round">
+<!-- Faint outlines of railway ticket stubs, scattered at slight angles. -->
+<g font-family="Hanken Grotesk, Helvetica, Arial, sans-serif" fill="#2b2838" fill-opacity="0.11">
+<g transform="translate(40 70) rotate(-8 110 50)">
+<path fill="none" d="M8 0H150A10 10 0 0 0 170 0H212Q220 0 220 8V92Q220 100 212 100H170A10 10 0 0 0 150 100H8Q0 100 0 92V8Q0 0 8 0Z"/>
+<path fill="none" d="M160 14V86" stroke-dasharray="2 4"/>
+<text stroke="none" x="14" y="22" font-size="8" letter-spacing="1.6">BANGLADESH RAILWAY</text>
+<text stroke="none" x="14" y="52" font-size="22" font-weight="600" letter-spacing="0.5">DHK → CTG</text>
+<text stroke="none" x="14" y="70" font-size="9" letter-spacing="1.2">SNIGDHA · 12 NOV</text>
+<path fill="none" d="M14 84h46M66 84h24M96 84h30"/>
+<text stroke="none" x="190" y="32" font-size="7" letter-spacing="1.4" text-anchor="middle">SEAT</text>
+<text stroke="none" x="190" y="58" font-size="15" font-weight="600" text-anchor="middle">KA 14</text>
+<path fill="none" d="M176 76h28M182 84h16"/>
+</g>
+<g transform="translate(95 400) rotate(6 110 50)">
+<path fill="none" d="M8 0H150A10 10 0 0 0 170 0H212Q220 0 220 8V92Q220 100 212 100H170A10 10 0 0 0 150 100H8Q0 100 0 92V8Q0 0 8 0Z"/>
+<path fill="none" d="M160 14V86" stroke-dasharray="2 4"/>
+<text stroke="none" x="14" y="22" font-size="8" letter-spacing="1.6">BANGLADESH RAILWAY</text>
+<text stroke="none" x="14" y="52" font-size="22" font-weight="600" letter-spacing="0.5">DHK → SYL</text>
+<text stroke="none" x="14" y="70" font-size="9" letter-spacing="1.2">S_CHAIR · 18 NOV</text>
+<path fill="none" d="M14 84h46M66 84h24M96 84h30"/>
+<text stroke="none" x="190" y="32" font-size="7" letter-spacing="1.4" text-anchor="middle">SEAT</text>
+<text stroke="none" x="190" y="58" font-size="15" font-weight="600" text-anchor="middle">GHA 31</text>
+<path fill="none" d="M176 76h28M182 84h16"/>
+</g>
+<g transform="translate(30 720) rotate(-3 110 50)">
+<path fill="none" d="M8 0H150A10 10 0 0 0 170 0H212Q220 0 220 8V92Q220 100 212 100H170A10 10 0 0 0 150 100H8Q0 100 0 92V8Q0 0 8 0Z"/>
+<path fill="none" d="M160 14V86" stroke-dasharray="2 4"/>
+<text stroke="none" x="14" y="22" font-size="8" letter-spacing="1.6">BANGLADESH RAILWAY</text>
+<text stroke="none" x="14" y="52" font-size="22" font-weight="600" letter-spacing="0.5">RJH → DHK</text>
+<text stroke="none" x="14" y="70" font-size="9" letter-spacing="1.2">AC_B · 02 DEC</text>
+<path fill="none" d="M14 84h46M66 84h24M96 84h30"/>
+<text stroke="none" x="190" y="32" font-size="7" letter-spacing="1.4" text-anchor="middle">SEAT</text>
+<text stroke="none" x="190" y="58" font-size="15" font-weight="600" text-anchor="middle">CHA 07</text>
+<path fill="none" d="M176 76h28M182 84h16"/>
+</g>
+</g>
+</svg>

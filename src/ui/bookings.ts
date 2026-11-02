@@ -3,6 +3,7 @@
 // account settings (phone alerts, removal) folded away at the bottom.
 import type { AccountView, ChatMessage, JobState, JobView, UiState } from '../shared/protocol.js';
 import { Activity } from './activity.js';
+import { openAddAccount } from './add-account.js';
 import { api, withToken } from './api.js';
 import { countdown, el, liveBadge, otpInput, pill, ticker, toast } from './components.js';
 import { confirmDialog } from './dialog.js';
@@ -73,13 +74,10 @@ export class BookingsColumn {
   private readonly activities = new Map<string, Activity>();
   private readonly rail = el('div', { class: 'acct-rail', role: 'tablist', 'aria-label': 'Accounts' });
   private readonly detail = el('div', { class: 'acct-detail' });
-  private readonly addForm: HTMLElement;
 
   constructor(root: HTMLElement) {
-    this.addForm = this.addAccountForm();
-    this.addForm.hidden = true;
-    const add = el('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => { this.addForm.hidden = !this.addForm.hidden; } }, '+ Add account');
-    root.append(el('div', { class: 'section-title' }, el('h2', { text: 'Bookings' }), add), this.rail, this.addForm, this.detail);
+    const add = el('button', { class: 'btn btn-sm', type: 'button', onclick: openAddAccount }, '+ Add account');
+    root.append(el('div', { class: 'section-title' }, el('h2', { text: 'Bookings' }), add), this.rail, this.detail);
   }
 
   setState(s: UiState): void {
@@ -96,7 +94,7 @@ export class BookingsColumn {
     for (const [id, card] of this.cards) card.hidden = id !== this.selected;
     if (s.accounts.length === 0) {
       this.detail.innerHTML = '';
-      this.detail.append(el('div', { class: 'empty' }, 'No accounts yet. ', el('button', { class: 'btn btn-quiet', onclick: () => { this.addForm.hidden = false; } }, 'Add your first account')));
+      this.detail.append(el('div', { class: 'empty' }, 'No accounts yet. ', el('button', { class: 'btn btn-quiet', onclick: openAddAccount }, 'Add your first account')));
     }
   }
 
@@ -321,22 +319,5 @@ export class BookingsColumn {
       case 'cancelled':
         return el('div', { class: 'action' }, el('h4', { text: 'Cancelled' }), el('p', { class: 'muted', text: 'Held seats are released by the railway within 5 minutes.' }));
     }
-  }
-
-  private addAccountForm(): HTMLElement {
-    const f = (ph: string, type = 'text', cls = '') => el('input', { class: `input ${cls}`, placeholder: ph, type, autocomplete: 'off' });
-    const label = f('Label shown in the rail, e.g. Mum'), mobile = f('Railway account mobile 01XXXXXXXXX', 'tel'), password = f('Railway account password', 'password'), wallet = f('bKash wallet for this account (optional)', 'tel'), names = f('Default passenger names, comma separated', 'text', 'full');
-    const btn = el('button', { class: 'btn btn-primary', type: 'button', onclick: async () => {
-      btn.disabled = true;
-      try {
-        await api('/api/accounts', { method: 'POST', body: JSON.stringify({ label: label.value, mobile: mobile.value, password: password.value, bkashWallet: wallet.value, passengers: names.value.split(',').map((n) => n.trim()).filter(Boolean).map((name) => ({ name, type: 'adult' })) }) });
-        [label, mobile, password, wallet, names].forEach((i) => { i.value = ''; });
-        this.addForm.hidden = true;
-        toast('Account added, its browser is starting.');
-      } catch (e) { toast((e as Error).message); } finally { btn.disabled = false; }
-    } }, 'Add account');
-    return el('div', { class: 'add-card' },
-      el('div', { class: 'add-head' }, el('h3', { text: 'Add an account' }), el('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => { this.addForm.hidden = true; } }, 'Close')),
-      el('div', { class: 'add-form' }, label, mobile, password, wallet, names, el('div', { class: 'full row-actions' }, btn, el('small', { text: 'Each account runs its own browser and books on its own. Up to 4 seats per account per order.' }))));
   }
 }
