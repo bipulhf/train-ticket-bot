@@ -30,18 +30,6 @@ const clockSec = (ts: number): string => clockDhaka(ts, true);
 
 const ACTIVE: JobState[] = ['scheduled', 'preparing', 'waiting_open', 'polling', 'watching', 'booking', 'reserved', 'awaiting_otp', 'passengers', 'awaiting_go', 'confirming', 'awaiting_payment'];
 
-export function initials(label: string): string {
-  const parts = label.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?';
-}
-
-const AVATAR_HUES = [95, 300, 40, 180, 130, 20];
-export function avatarHue(label: string): number {
-  let h = 0;
-  for (const ch of label) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return AVATAR_HUES[h % AVATAR_HUES.length] ?? 300;
-}
-
 /** Colour group for a booking stage; CSS maps each to one hue (see [data-stage] in app.css). */
 export type StageKey = 'idle' | 'off' | 'armed' | 'search' | 'hold' | 'needs' | 'done' | 'failed' | 'cancelled';
 
@@ -90,7 +78,8 @@ export class BookingsColumn {
   constructor(root: HTMLElement) {
     this.addForm = this.addAccountForm();
     this.addForm.hidden = true;
-    root.append(el('div', { class: 'section-title' }, el('h2', { text: 'Bookings' })), this.rail, this.addForm, this.detail);
+    const add = el('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => { this.addForm.hidden = !this.addForm.hidden; } }, '+ Add account');
+    root.append(el('div', { class: 'section-title' }, el('h2', { text: 'Bookings' }), add), this.rail, this.addForm, this.detail);
   }
 
   setState(s: UiState): void {
@@ -138,15 +127,15 @@ export class BookingsColumn {
   private renderRail(): void {
     const s = this.state;
     this.rail.innerHTML = '';
+    // A switcher only makes sense with two or more accounts.
+    this.rail.hidden = !s || s.accounts.length < 2;
     if (!s) return;
     for (const acc of s.accounts) {
       const st = stageOf(acc);
       this.rail.append(el('button', { type: 'button', role: 'tab', 'data-stage': stageKey(acc), 'aria-selected': String(acc.id === this.selected), class: `acct ${acc.id === this.selected ? 'is-on' : ''} ${st.attention ? 'needs' : ''}`, onclick: () => this.select(acc.id) },
-        el('span', { class: 'avatar', style: `--h:${avatarHue(acc.label)}`, text: initials(acc.label) }),
         el('span', { class: 'acct-text' }, el('span', { class: 'acct-name', text: acc.label }), el('span', { class: `acct-stage ${st.tone} ${acc.job && RUNNING.includes(acc.job.state) ? 'is-live' : ''}`, text: st.text })),
         st.attention ? el('span', { class: 'needs-dot', 'aria-label': 'needs you' }) : null));
     }
-    this.rail.append(el('button', { type: 'button', class: 'acct acct-add', title: 'Add account', onclick: () => { this.addForm.hidden = !this.addForm.hidden; } }, el('span', { class: 'avatar plus', 'aria-hidden': 'true', text: '+' }), el('span', { class: 'acct-name', text: 'Add account' })));
   }
 
   private send(id: string, text: string): Promise<unknown> {
@@ -191,8 +180,7 @@ export class BookingsColumn {
     if (acc.connected && !tokenOk) health.append(el('button', { class: 'btn btn-sm', onclick: () => void this.send(acc.id, 'login') }, 'Log in'));
     if (acc.browser === 'down') health.append(el('button', { class: 'btn btn-sm', onclick: () => void this.send(acc.id, 'browser start') }, 'Start browser'));
     head.replaceChildren(
-      el('div', { class: 'head-id' }, el('span', { class: 'avatar lg', style: `--h:${avatarHue(acc.label)}`, text: initials(acc.label) }),
-        el('div', {}, el('h3', { text: acc.label }), el('div', { class: 'who', text: `${acc.mobile}${acc.displayName ? ` · ${acc.displayName}` : ''}` }))),
+      el('div', { class: 'head-id' }, el('h3', { text: acc.label }), el('span', { class: 'who', text: `${acc.mobile}${acc.displayName ? ` · ${acc.displayName}` : ''}` })),
       health);
   }
 
@@ -279,10 +267,10 @@ export class BookingsColumn {
         const next = j.nextCheckAt ?? null;
         return el('div', { class: 'action' },
           el('h4', { text: 'Watching for a free seat' }),
-          el('dl', { class: 'run-stats' },
-            el('div', {}, el('dt', { text: 'Checks' }), el('dd', { text: String(j.checks ?? 0) })),
-            el('div', {}, el('dt', { text: 'Last check' }), el('dd', { text: j.lastCheckAt ? clockSec(j.lastCheckAt) : '–' })),
-            el('div', {}, el('dt', { text: 'Next check' }), el('dd', {}, next ? ticker(next, 'now') : 'now'))),
+          el('p', { class: 'run-line' },
+            el('b', { text: String(j.checks ?? 0) }), ` check${j.checks === 1 ? '' : 's'} so far`,
+            j.lastCheckAt ? `, last at ${clockSec(j.lastCheckAt)}` : '', '. ',
+            el('span', { class: 'next' }, next ? el('span', {}, 'Next in ', ticker(next, 'a moment')) : 'Checking now…')),
           j.note && j.note !== 'checking now' ? el('p', { class: 'run-note', text: j.note }) : null,
           el('p', { class: 'muted', text: `Searches every ${every(j.watchEveryMs ?? 30_000)} until the journey day ends. When a seat frees up the bot holds it and asks you for the OTP.` }),
           el('div', { class: 'row-actions' }, cancel));
