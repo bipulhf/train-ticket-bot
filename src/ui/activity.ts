@@ -1,7 +1,8 @@
 // Activity: the story of one account, one collapsible section per booking
-// (from "job.created" to its outcome) and for account chatter in between. Structured events render as
-// rich rows; plain messages fall back to text. Filters, day dividers, relative
-// times, unread badge, working indicator and a command line with history.
+// (from "job.created" to its outcome) and for account chatter in between. Each
+// section is a vertical timeline: time, a state dot, then the event. Structured
+// events render as rich rows; plain messages fall back to text. Filters, unread
+// badge, working indicator, quick actions and a command line with history.
 import type { ChatKind, ChatMessage } from '../shared/protocol.js';
 import { ACTIVITY_ACTIONS, activityAction } from './activity-actions.js';
 import { commandOutput } from './activity-output.js';
@@ -10,7 +11,7 @@ import { countdown, el, pill, toast } from './components.js';
 import { fmtDhaka } from './format.js';
 
 type Filter = 'all' | 'needs' | 'milestones' | 'errors';
-const FILTERS: { key: Filter; label: string }[] = [{ key: 'all', label: 'All' }, { key: 'needs', label: 'Needs me' }, { key: 'milestones', label: 'Milestones' }, { key: 'errors', label: 'Errors' }];
+const FILTERS: { key: Filter; label: string }[] = [{ key: 'all', label: 'All' }, { key: 'needs', label: 'Needs you' }, { key: 'milestones', label: 'Milestones' }, { key: 'errors', label: 'Errors' }];
 const SUGGEST = ['status', 'screenshot', 'history', 'login', 'help', 'cancel', 'resend', 'browser restart'];
 
 export function classifyText(t: string): ChatKind {
@@ -20,12 +21,9 @@ export function classifyText(t: string): ChatKind {
   return 'info';
 }
 
-function timeAgo(ts: number): string {
-  const s = Math.round((Date.now() - ts) / 1000);
-  if (s < 45) return 'just now';
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+/** 24-hour "14:55". */
+function clock(ts: number): string {
+  return new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
 
 const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v));
@@ -49,7 +47,7 @@ interface Session {
 export class Activity {
   readonly root: HTMLElement;
   private readonly tl = el('div', { class: 'timeline' });
-  private readonly summaryBadge = el('span', { class: 'pill warn ev-unread', hidden: true });
+  private readonly summaryBadge = el('span', { class: 'pill warn', hidden: true });
   private readonly jump: HTMLButtonElement;
   private readonly working = el('div', { class: 'ev-working', hidden: true });
   private readonly details: HTMLDetailsElement;
@@ -58,33 +56,31 @@ export class Activity {
   private loaded = false;
   private unread = 0;
   private sessions: Session[] = [];
-  private readonly times = new Map<HTMLElement, number>();
   private readonly cmdHistory: string[] = [];
   private cmdIndex = -1;
 
   constructor(private readonly accountId: string, private readonly send: (text: string) => Promise<unknown>) {
     this.jump = el('button', { class: 'btn btn-sm ev-jump', type: 'button', hidden: true, onclick: () => { this.tl.scrollTop = this.tl.scrollHeight; this.jump.hidden = true; } }, '↓ Latest');
     this.tl.addEventListener('scroll', () => { if (this.atBottom()) this.jump.hidden = true; });
-    const filters = el('div', { class: 'seg', role: 'tablist' }, ...FILTERS.map((f) => el('button', { type: 'button', role: 'tab', class: `seg-btn ${f.key === this.filter ? 'is-on' : ''}`, 'data-f': f.key, onclick: () => this.setFilter(f.key) }, f.label)));
-    const input = el('input', { class: 'input', list: `cmds-${accountId}`, 'aria-label': 'Railway bot command', placeholder: 'Type a command…', autocomplete: 'off',
+    const filters = el('div', { class: 'act-filters', role: 'tablist', 'aria-label': 'Filter activity' },
+      ...FILTERS.map((f) => el('button', { type: 'button', role: 'tab', 'aria-selected': String(f.key === this.filter), class: `act-filter ${f.key === this.filter ? 'is-on' : ''}`, 'data-f': f.key, onclick: () => this.setFilter(f.key) }, f.label)));
+    const input = el('input', { class: 'input', list: `cmds-${accountId}`, 'aria-label': 'Command for this account', placeholder: 'Command, e.g. resend or cancel', title: 'Up arrow recalls your last command', autocomplete: 'off',
       onkeydown: (e) => {
         const ke = e as KeyboardEvent;
         if (ke.key === 'ArrowUp' && this.cmdHistory.length) { ke.preventDefault(); this.cmdIndex = Math.min(this.cmdIndex + 1, this.cmdHistory.length - 1); input.value = this.cmdHistory[this.cmdHistory.length - 1 - this.cmdIndex] ?? ''; }
         if (ke.key === 'ArrowDown') { ke.preventDefault(); this.cmdIndex = Math.max(this.cmdIndex - 1, -1); input.value = this.cmdIndex < 0 ? '' : this.cmdHistory[this.cmdHistory.length - 1 - this.cmdIndex] ?? ''; }
       } });
     const datalist = el('datalist', { id: `cmds-${accountId}` }, ...SUGGEST.map((c) => el('option', { value: c })));
-    const form = el('form', { class: 'cmdline', onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (!t) return; this.cmdHistory.push(t); this.cmdIndex = -1; void this.send(t); input.value = ''; } }, input, datalist, el('button', { class: 'btn', type: 'submit' }, 'Send'));
+    const form = el('form', { class: 'act-compose', onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (!t) return; this.cmdHistory.push(t); this.cmdIndex = -1; this.setFilter('all'); void this.send(t); input.value = ''; } }, input, datalist, el('button', { class: 'btn', type: 'submit' }, 'Send'));
+    const quick = el('div', { class: 'act-quick', role: 'group', 'aria-label': 'Account actions' },
+      ...ACTIVITY_ACTIONS.map((action) => activityAction(action.command, action.label, action.description, (command) => { this.setFilter('all'); return this.send(command); }, action.icon)));
     this.details = el('details', { class: 'activity', ontoggle: () => { if (this.details.open) { void this.load(); this.unread = 0; this.summaryBadge.hidden = true; } } },
-      el('summary', {}, el('span', { class: 'ev-title', text: 'Activity' }), this.summaryBadge, el('span', { class: 'muted ev-hint', text: 'Booking updates and account checks' })),
+      el('summary', {}, el('span', { class: 'act-title', text: 'Activity' }), this.summaryBadge),
       filters,
       el('div', { class: 'tl-wrap' }, this.tl, this.working, this.jump),
-      el('div', { class: 'quick' }, el('span', { class: 'quick-label', text: 'Account actions' }),
-        el('div', { class: 'quick-actions', role: 'group', 'aria-label': 'Account actions' }, ...ACTIVITY_ACTIONS.map((action) => activityAction(action.command, action.label, action.description, (command) => { this.setFilter('all'); return this.send(command); }, action.icon)))),
-      el('div', { class: 'command-label' }, el('label', { for: `command-${accountId}`, text: 'Custom command' }), el('span', { text: '↑ recalls your last command' })),
-      form);
+      el('div', { class: 'act-foot' }, quick, form));
     input.id = `command-${accountId}`;
     this.root = this.details;
-    window.setInterval(() => { for (const [node, ts] of this.times) if (node.isConnected) node.textContent = timeAgo(ts); else this.times.delete(node); }, 30_000);
   }
 
   open(): void { this.details.open = true; }
@@ -130,7 +126,7 @@ export class Activity {
 
   private setFilter(f: Filter): void {
     this.filter = f;
-    this.root.querySelectorAll<HTMLElement>('.seg-btn').forEach((b) => b.classList.toggle('is-on', b.dataset['f'] === f));
+    this.root.querySelectorAll<HTMLElement>('.act-filter').forEach((b) => { b.classList.toggle('is-on', b.dataset['f'] === f); b.setAttribute('aria-selected', String(b.dataset['f'] === f)); });
     this.rebuild();
   }
 
@@ -151,7 +147,6 @@ export class Activity {
 
   private rebuild(): void {
     this.tl.innerHTML = '';
-    this.times.clear();
     this.sessions = [];
     for (const m of this.all) {
       if (this.startsSession(this.sessions[this.sessions.length - 1], m)) this.sessions.push(this.newSession(m));
@@ -159,7 +154,7 @@ export class Activity {
     }
     const visible = this.sessions.filter((s) => s.msgs.some((m) => this.matches(m)));
     visible.forEach((s, i) => this.mount(s, i === visible.length - 1));
-    if (visible.length === 0) this.tl.append(el('div', { class: 'ev-empty', text: this.filter === 'all' ? 'Nothing yet. Plan a trip and the story starts here.' : 'Nothing in this filter.' }));
+    if (visible.length === 0) this.tl.append(el('div', { class: 'ev-empty', text: this.filter === 'all' ? 'No activity yet. Plan a trip and its progress shows up here.' : 'Nothing here for this filter.' }));
     this.toBottom();
   }
 
@@ -194,7 +189,8 @@ export class Activity {
 
   private renderSession(s: Session): void {
     s.body.innerHTML = '';
-    s.lastDay = null;
+    // The section head already names the first day; dividers mark only later days.
+    s.lastDay = s.msgs[0] ? this.dayLabel(s.msgs[0].ts) : null;
     for (const m of s.msgs) if (this.matches(m)) this.addRow(s, m);
     s.rendered = true;
   }
@@ -206,11 +202,11 @@ export class Activity {
       : types.has('ticket') ? ['Ticket issued', 'ok'] : types.has('job.failed') ? ['Failed', 'bad'] : types.has('job.cancelled') ? ['Cancelled', '']
       : isLast ? ['In progress', 'accent'] : ['Ended', ''];
     const first = s.msgs[0]?.ts ?? Date.now();
-    const count = s.msgs.filter((m) => this.matches(m)).length;
+    const day = this.dayLabel(first);
     s.head.replaceChildren(
-      el('span', { class: 'ev-session-title' }, el('b', { text: s.start ? `${str(d['from'])} → ${str(d['to'])}` : 'Account activity' }), s.start ? el('span', { class: 'muted', text: ` · ${str(d['date'])}` }) : null),
+      el('span', { class: 'ev-session-title' }, s.start ? `${str(d['from'])} → ${str(d['to'])}` : 'Account activity', s.start ? el('span', { class: 'muted', text: ` · ${str(d['date'])}` }) : null),
       ...(outcome ? [pill(outcome[0], outcome[1])] : []),
-      el('span', { class: 'ev-session-meta', text: `${this.dayLabel(first)}, ${new Date(first).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${count} update${count === 1 ? '' : 's'}` }));
+      el('span', { class: 'ev-session-meta', title: fmtDhaka(first), text: day === 'Today' ? clock(first) : `${day}, ${clock(first)}` }));
   }
 
   private addRow(s: Session, m: ChatMessage): void {
@@ -228,20 +224,20 @@ export class Activity {
   private row(m: ChatMessage): HTMLElement {
     const kind = this.kindOf(m);
     const rich = (m.event ? this.rich(m) : null) ?? commandOutput(m, this.send);
-    const glyph = kind === 'success' ? '✓' : kind === 'warn' ? '!' : kind === 'error' ? '×' : kind === 'user' ? '›' : '·';
+    const glyph = kind === 'success' ? '✓' : kind === 'warn' ? '!' : kind === 'error' ? '×' : kind === 'user' ? '›' : '';
     const body = el('div', { class: 'ev-body' });
     if (rich) body.append(rich);
+    else if (kind === 'user') body.append(el('div', { class: 'ev-you' }, 'You sent ', el('code', { text: m.text })));
     else {
-      const long = m.text.length > 260;
+      const long = m.text.length > 200;
       const text = el('div', { class: `ev-text ${long ? 'is-clamped' : ''}` }, m.text);
       body.append(text);
       if (long) body.append(el('button', { class: 'ev-more', type: 'button', onclick: (e) => { const c = text.classList.toggle('is-clamped'); (e.target as HTMLElement).textContent = c ? 'Show more' : 'Show less'; } }, 'Show more'));
     }
     if (m.link && !rich) body.append(el('a', { class: 'btn btn-sm ev-link', href: withToken(m.link), target: '_blank', rel: 'noopener', text: m.link.startsWith('/tickets/') ? 'Open ticket PDF' : 'Open link' }));
     if (m.image?.startsWith('data:')) body.append(el('img', { src: m.image, alt: 'Browser screenshot', onclick: () => window.open(m.image) }));
-    const time = el('time', { text: timeAgo(m.ts), title: fmtDhaka(m.ts), datetime: new Date(m.ts).toISOString() });
-    this.times.set(time, m.ts);
-    return el('div', { class: `event ${kind} ${m.event ? 'ev-' + m.event.type.replace('.', '-') : ''}` }, el('span', { class: 'ev-glyph', 'aria-hidden': 'true', text: glyph }), body, time);
+    const time = el('time', { class: 'ev-time', text: clock(m.ts), title: fmtDhaka(m.ts), datetime: new Date(m.ts).toISOString() });
+    return el('div', { class: `event ${kind} ${m.event ? 'ev-' + m.event.type.replace('.', '-') : ''}` }, time, el('span', { class: 'ev-dot', 'aria-hidden': 'true', text: glyph }), body);
   }
 
   private rich(m: ChatMessage): HTMLElement | null {
@@ -251,9 +247,9 @@ export class Activity {
       case 'job.created': {
         const open = num(d['openAt']);
         return el('div', { class: 'ev-card' },
-          el('div', { class: 'ev-card-title' }, el('b', { text: `${str(d['from'])} → ${str(d['to'])}` }), el('span', { class: 'muted', text: ` · ${str(d['date'])}` })),
+          el('b', { text: 'Booking planned' }),
           el('div', { class: 'ev-meta' }, `${str(d['seats'])} × ${arr(d['classes']).join(' › ')}`, ' · ', str(d['train']) || 'first train with seats', ' · ', arr(d['passengers']).join(', ')),
-          open ? (open <= Date.now() ? el('span', { class: 'pill ok', text: 'started now' }) : countdown(open, 'Opens in', 5 * 60_000)) : null);
+          open && open > Date.now() ? countdown(open, 'Opens in', 5 * 60_000) : null);
       }
       case 'open.detected':
         return el('div', {}, el('b', { text: 'Seats appeared' }), ` on ${str(d['train'])} ${str(d['cls'])}`, el('span', { class: 'muted', text: ` · ${str(d['polls'])} polls, ${(Number(d['ms'] ?? 0) / 1000).toFixed(1)} s` }));

@@ -5,23 +5,23 @@ import { el, pill } from './components.js';
 
 export function commandOutput(message: ChatMessage, send: (command: string) => Promise<unknown>): HTMLElement | null {
   const text = message.text;
-  if (message.from === 'user') {
-    const action = ACTIVITY_ACTIONS.find((a) => a.command === text.trim());
-    return action ? el('div', { class: 'command-request' }, action.label, el('code', {}, action.command)) : null;
-  }
+  if (message.from === 'user') return null;
 
   const lines = text.split('\n');
+  const line = (prefix: string) => lines.find((l) => l.startsWith(prefix));
   const browser = /^Browser (up|down|starting), extension (connected|not connected)\.$/.exec(lines[0] ?? '');
-  if (browser && lines[1]?.startsWith('Session: ') && lines[3]?.startsWith('Server time ')) {
-    const session = lines[1].slice(9).replace(/\.$/, '');
-    const job = /^Job (.+?): ([a-z_]+)(.*)$/.exec(lines[2] ?? '');
+  const session = line('Session: ');
+  const server = line('Server time ');
+  if (browser && session && server) {
+    const jobLine = line('Job ') ?? line('No job') ?? '';
+    const job = /^Job (.+?): ([a-z_]+)(.*)$/.exec(jobLine);
+    const alerts = line('Phone alerts: ');
     const values = el('dl', { class: 'status-values' },
-      el('dt', {}, 'Browser'), el('dd', {}, pill(browser[1] === 'up' ? 'Running' : browser[1] === 'starting' ? 'Starting' : 'Stopped', browser[1] === 'up' ? 'ok' : 'warn')),
-      el('dt', {}, 'Extension'), el('dd', {}, pill(browser[2] === 'connected' ? 'Connected' : 'Offline', browser[2] === 'connected' ? 'ok' : 'warn')),
-      el('dt', {}, 'Session'), el('dd', {}, session),
-      el('dt', {}, 'Booking'), el('dd', {}, job ? `${job[2]?.replaceAll('_', ' ')}${job[3]}` : lines[2] ?? ''),
-      job ? el('dt', {}, 'Job ID') : null, job ? el('dd', { class: 'status-job' }, job[1] ?? '') : null,
-      el('dt', {}, 'Server time'), el('dd', {}, lines[3].slice(12).replace(/\.$/, '')));
+      el('dt', {}, 'Browser'), el('dd', {}, pill(browser[1] === 'up' ? 'Running' : browser[1] === 'starting' ? 'Starting' : 'Stopped', browser[1] === 'up' ? 'ok' : 'warn'), ' ', pill(browser[2] === 'connected' ? 'Extension connected' : 'Extension offline', browser[2] === 'connected' ? 'ok' : 'warn')),
+      el('dt', {}, 'Session'), el('dd', {}, session.slice(9).replace(/\.$/, '')),
+      el('dt', {}, 'Booking'), el('dd', { title: job?.[1] ?? '' }, job ? `${job[2]?.replaceAll('_', ' ')}${job[3]}` : 'None'),
+      alerts ? el('dt', {}, 'Phone alerts') : null, alerts ? el('dd', {}, alerts.slice(14).replace(/\.$/, '')) : null,
+      el('dt', {}, 'Server time'), el('dd', {}, server.slice(12).replace(/\.$/, '')));
     return el('div', { class: 'command-output' }, el('h4', {}, 'Account status'), values);
   }
 
@@ -42,12 +42,12 @@ export function commandOutput(message: ChatMessage, send: (command: string) => P
   }
 
   if (text.startsWith('Commands:\n')) {
-    return el('div', { class: 'command-output command-help' },
+    return el('div', { class: 'command-output' },
       el('h4', {}, 'Command guide'),
-      el('p', { class: 'muted' }, 'Use the quick actions below for account checks. Plan your journey in the Plan tab.'),
+      el('p', { class: 'muted' }, 'The buttons below run the common checks. Plan trips from the Plan side.'),
       el('dl', { class: 'help-values' }, ...ACTIVITY_ACTIONS.flatMap((action) => [el('dt', {}, el('code', {}, action.command)), el('dd', {}, action.description)])),
       el('details', { class: 'command-syntax' }, el('summary', {}, 'All commands and booking syntax'), el('pre', {}, text)));
   }
-  if (message.image && text === 'Browser window:') return el('div', { class: 'screenshot-caption' }, el('b', {}, 'Railway browser'), el('span', { class: 'ev-meta' }, 'Tap the screenshot to view it at full size.'));
+  if (message.image && text === 'Browser window:') return el('div', { class: 'screenshot-caption' }, el('b', {}, 'Railway browser'), el('span', { class: 'ev-meta' }, 'Tap to open full size.'));
   return null;
 }

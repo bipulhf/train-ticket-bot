@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#fafafd">
+<meta name="theme-color" content="#fafafc">
 <title>Train Bot</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,22 +20,10 @@
     <button class="tab" data-tab="bookings">Bookings<span class="tab-dot" hidden></span></button>
   </nav>
   <div class="bar-right">
-    <span class="next-open" id="next-open" title="Next ticket release"></span>
+    <span class="next-open" id="next-open" title="Tickets go on sale daily at 08:00 BST"></span>
     <span class="pill" id="conn">connecting</span>
   </div>
 </header>
-<section class="welcome" aria-labelledby="welcome-title">
-  <div class="welcome-copy">
-    <p class="eyebrow">Your Bangladesh Railway booking desk</p>
-    <h1 id="welcome-title">Your next stop,<br><span>sorted.</span></h1>
-    <p class="welcome-note">Plan your trip. Be ready when seats open.<br>Keep every booking in one place.</p>
-  </div>
-  <ol class="journey-guide" aria-label="How booking works">
-    <li class="guide-plan"><span class="guide-number">01</span><svg class="guide-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v6a3 3 0 0 0 3 3h6M13 6h7m-3-3 3 3-3 3"/></svg><h2>Make a plan</h2><p>Your route, date<br>and favourite class.</p></li>
-    <li class="guide-opening"><span class="guide-number">02</span><svg class="guide-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h2>Catch the opening</h2><p>The bot watches<br>for seats at 08:00 BST.</p></li>
-    <li class="guide-payment"><span class="guide-number">03</span><svg class="guide-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4m-4 7 2 2 4-4m-5 9h2"/></svg><h2>You take it from here</h2><p>Enter the OTP.<br>Confirm and pay by phone.</p></li>
-  </ol>
-</section>
 <main id="workspace" class="layout" tabindex="-1">
   <section id="plan" class="col col-plan" aria-label="Plan a trip"></section>
   <section id="bookings" class="col col-bookings" aria-label="Bookings"></section>

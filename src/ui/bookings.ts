@@ -1,5 +1,6 @@
 // Bookings column: an account rail (avatar, status, stage) and one detailed
-// card for the selected account: stepper, next action, activity timeline.
+// card for the selected account: stepper, next action, activity timeline, and
+// account settings (phone alerts, removal) folded away at the bottom.
 import type { AccountView, ChatMessage, JobState, JobView, UiState } from '../shared/protocol.js';
 import { Activity } from './activity.js';
 import { api, withToken } from './api.js';
@@ -16,6 +17,11 @@ const STEPS: { label: string; states: JobState[] }[] = [
   { label: 'Ticket', states: ['done'] },
 ];
 const ATTENTION: JobState[] = ['awaiting_otp', 'awaiting_go', 'awaiting_payment'];
+/** "30 seconds", "5 minutes". */
+function every(ms: number): string {
+  return ms < 60_000 ? `${Math.round(ms / 1000)} seconds` : `${Math.round(ms / 60_000)} minutes`;
+}
+
 const ACTIVE: JobState[] = ['scheduled', 'preparing', 'waiting_open', 'polling', 'watching', 'booking', 'reserved', 'awaiting_otp', 'passengers', 'awaiting_go', 'confirming', 'awaiting_payment'];
 
 export function initials(label: string): string {
@@ -63,7 +69,7 @@ export class BookingsColumn {
   constructor(root: HTMLElement) {
     this.addForm = this.addAccountForm();
     this.addForm.hidden = true;
-    root.append(el('div', { class: 'section-title' }, el('h2', { text: 'Your bookings' }), el('span', { class: 'muted', text: 'Every account. Every next step.' })), this.rail, this.addForm, this.detail);
+    root.append(el('div', { class: 'section-title' }, el('h2', { text: 'Bookings' })), this.rail, this.addForm, this.detail);
   }
 
   setState(s: UiState): void {
@@ -109,7 +115,7 @@ export class BookingsColumn {
         el('span', { class: 'acct-text' }, el('span', { class: 'acct-name', text: acc.label }), el('span', { class: `acct-stage ${st.tone}`, text: st.text })),
         st.attention ? el('span', { class: 'needs-dot', 'aria-label': 'needs you' }) : null));
     }
-    this.rail.append(el('button', { type: 'button', class: 'acct acct-add', title: 'Add account', onclick: () => { this.addForm.hidden = !this.addForm.hidden; } }, el('span', { class: 'avatar plus', text: '+' }), el('span', { class: 'acct-text' }, el('span', { class: 'acct-name', text: 'Add' }), el('span', { class: 'acct-stage', text: 'account' }))));
+    this.rail.append(el('button', { type: 'button', class: 'acct acct-add', title: 'Add account', onclick: () => { this.addForm.hidden = !this.addForm.hidden; } }, el('span', { class: 'avatar plus', 'aria-hidden': 'true', text: '+' }), el('span', { class: 'acct-name', text: 'Add account' })));
   }
 
   private send(id: string, text: string): Promise<unknown> {
@@ -122,7 +128,8 @@ export class BookingsColumn {
       card = el('article', { class: 'booking' });
       const activity = new Activity(acc.id, (t) => this.send(acc.id, t));
       this.activities.set(acc.id, activity);
-      card.append(el('div', { class: 'booking-head' }), el('div', { class: 'booking-body' }), activity.root);
+      const settings = el('details', { class: 'acct-more' }, el('summary', { text: 'Phone alerts and account' }), el('div', { class: 'acct-more-body' }));
+      card.append(el('div', { class: 'booking-head' }), el('div', { class: 'booking-body' }), activity.root, settings);
       this.cards.set(acc.id, card);
       this.detail.append(card);
       if (window.innerWidth > 900) activity.open();
@@ -133,39 +140,37 @@ export class BookingsColumn {
     this.activities.get(acc.id)?.setWorking(working);
     this.renderHead(card.querySelector('.booking-head') as HTMLElement, acc);
     this.renderBody(card.querySelector('.booking-body') as HTMLElement, acc);
+    this.renderSettings(card.querySelector('.acct-more-body') as HTMLElement, acc);
   }
 
   private renderHead(head: HTMLElement, acc: AccountView): void {
-    head.innerHTML = '';
     const tokenOk = acc.loggedIn && (acc.tokenExp ?? 0) > Date.now() + 60_000;
     const health = el('div', { class: 'health' },
-      acc.browser !== 'up' ? pill(acc.browser === 'starting' ? 'browser starting' : 'browser down', 'bad', true) : null,
-      acc.browser === 'up' && !acc.connected ? pill('extension offline', 'bad', true) : null,
-      acc.connected ? (tokenOk ? pill(`logged in${acc.tokenExp ? ` until ${fmtDhaka(acc.tokenExp, false).split(', ')[1]}` : ''}`, 'ok', true) : acc.loggedIn ? pill('session expiring', 'warn', true) : pill('logged out', 'warn', true)) : null,
+      acc.browser !== 'up' ? pill(acc.browser === 'starting' ? 'Browser starting' : 'Browser off', 'bad', true) : null,
+      acc.browser === 'up' && !acc.connected ? pill('Extension offline', 'bad', true) : null,
+      acc.connected ? (tokenOk ? pill(`Logged in${acc.tokenExp ? ` until ${fmtDhaka(acc.tokenExp, false).split(', ')[1]}` : ''}`, 'ok', true) : pill(acc.loggedIn ? 'Session expiring' : 'Logged out', 'warn', true)) : null,
     );
-    if (acc.connected && !tokenOk) health.append(el('button', { class: 'btn btn-quiet', onclick: () => void this.send(acc.id, 'login') }, 'Log in'));
-    if (acc.browser === 'down') health.append(el('button', { class: 'btn btn-quiet', onclick: () => void this.send(acc.id, 'browser start') }, 'Start browser'));
-    const menu = el('div', { class: 'head-tools' },
-      el('button', { class: 'btn btn-quiet btn-sm', title: 'Screenshot of the browser', onclick: () => void this.send(acc.id, 'screenshot') }, 'Screenshot'),
-      el('button', { class: 'btn btn-quiet btn-sm', title: 'Recent purchases', onclick: () => void this.send(acc.id, 'history') }, 'History'),
-      el('button', { class: 'btn btn-danger btn-sm', title: 'Remove this account from the bot', onclick: async () => {
-        if (!confirm(`Remove ${acc.label} (${acc.mobile}) from the bot? Its browser profile stays on disk.`)) return;
-        try { await api(`/api/accounts/${encodeURIComponent(acc.id)}`, { method: 'DELETE' }); toast('Account removed.'); } catch (e) { toast((e as Error).message); }
-      } }, 'Remove'));
-    head.append(
+    if (acc.connected && !tokenOk) health.append(el('button', { class: 'btn btn-sm', onclick: () => void this.send(acc.id, 'login') }, 'Log in'));
+    if (acc.browser === 'down') health.append(el('button', { class: 'btn btn-sm', onclick: () => void this.send(acc.id, 'browser start') }, 'Start browser'));
+    head.replaceChildren(
       el('div', { class: 'head-id' }, el('span', { class: 'avatar lg', style: `--h:${avatarHue(acc.label)}`, text: initials(acc.label) }),
         el('div', {}, el('h3', { text: acc.label }), el('div', { class: 'who', text: `${acc.mobile}${acc.displayName ? ` · ${acc.displayName}` : ''}` }))),
-      el('div', { class: 'head-side' }, health, menu),
-      this.alertsLine(acc));
+      health);
   }
 
-  /** ntfy topic to subscribe to in the phone app, with copy and test buttons. */
-  private alertsLine(acc: AccountView): HTMLElement {
+  /** ntfy topic to subscribe to in the phone app, with copy and test buttons, and account removal. */
+  private renderSettings(box: HTMLElement, acc: AccountView): void {
     const topic = acc.ntfyTopic;
-    if (!topic) return el('div', { class: 'alerts-line', text: 'Phone alerts off' });
-    return el('div', { class: 'alerts-line' }, 'Phone alerts, ntfy topic', el('code', { text: topic }),
-      el('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => { void navigator.clipboard.writeText(topic).then(() => toast('Topic copied.')); } }, 'Copy'),
-      el('button', { class: 'btn btn-quiet btn-sm', type: 'button', onclick: () => { void this.send(acc.id, 'notify'); toast('Test alert sent.'); } }, 'Send test'));
+    const alerts = topic
+      ? el('div', { class: 'alerts-line' }, 'Subscribe in the ntfy app to', el('code', { text: topic }),
+        el('button', { class: 'btn btn-sm', type: 'button', onclick: () => { void navigator.clipboard.writeText(topic).then(() => toast('Topic copied.')); } }, 'Copy'),
+        el('button', { class: 'btn btn-sm', type: 'button', onclick: () => { void this.send(acc.id, 'notify'); toast('Test alert sent.'); } }, 'Send test'))
+      : el('div', { class: 'alerts-line', text: 'Phone alerts are off for this account.' });
+    const remove = el('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: async () => {
+      if (!confirm(`Remove ${acc.label} (${acc.mobile}) from the bot? Its browser profile stays on disk.`)) return;
+      try { await api(`/api/accounts/${encodeURIComponent(acc.id)}`, { method: 'DELETE' }); toast('Account removed.'); } catch (e) { toast((e as Error).message); }
+    } }, 'Remove account');
+    box.replaceChildren(alerts, el('div', {}, remove));
   }
 
   private renderBody(body: HTMLElement, acc: AccountView): void {
@@ -173,15 +178,14 @@ export class BookingsColumn {
     const j = acc.job;
     if (!j) {
       body.append(el('div', { class: 'empty booking-empty' },
-        el('span', { class: 'empty-mark', 'aria-hidden': 'true', text: '↗' }),
-        el('h4', { text: 'A new journey starts here' }),
-        el('p', { text: 'Plan a trip, then select this account under "Book with". Your booking progress will appear here.' })));
+        el('h4', { text: 'No booking yet' }),
+        el('p', { text: 'Plan a trip and pick this account under "Book with". Progress shows up here.' })));
       return;
     }
     const action = this.action(acc, j);
     action.dataset['state'] = j.state;
     body.append(
-      el('div', { class: 'trip-line' }, el('b', { text: `${j.from} → ${j.to}` }), ` · ${j.date} · ${j.seats} × ${j.classes.join(' › ')}`, el('div', { class: 'muted', text: `${j.train ?? 'First train with seats'} · ${j.passengers.map((p) => p.name).join(', ')}` })),
+      el('div', { class: 'trip-line' }, el('b', { text: `${j.from} → ${j.to}` }), el('span', { text: `${j.date} · ${j.seats} × ${j.classes.join(' › ')} · ${j.train ?? 'first train with seats'}` }), el('span', { text: j.passengers.map((p) => p.name).join(', ') })),
       this.stepper(j),
       action,
     );
@@ -226,7 +230,7 @@ export class BookingsColumn {
       case 'polling':
         return el('div', { class: 'action' }, el('h4', { text: 'Watching for seats' }), el('p', { class: 'muted', text: 'Polling the railway every half second. Seats are clicked the moment they appear.' }), el('div', { class: 'row-actions' }, cancel));
       case 'watching':
-        return el('div', { class: 'action' }, el('h4', { text: 'Waiting for seats to free up' }), el('p', { class: 'muted', text: `Searching every ${Math.round((j.watchEveryMs ?? 300_000) / 60_000)} minutes${j.note ? `, ${j.note}` : ''}. When seats show up the bot holds them and asks you for the OTP. Keep this phone nearby.` }), el('div', { class: 'row-actions' }, cancel));
+        return el('div', { class: 'action' }, el('h4', { text: 'Watching for a free seat' }), el('p', { class: 'muted', text: `Searching every ${every(j.watchEveryMs ?? 30_000)}${j.note ? `, ${j.note}` : ''}. When a seat frees up the bot holds it and asks you for the OTP.` }), el('div', { class: 'row-actions' }, cancel));
       case 'booking':
         return el('div', { class: 'action hot' }, el('h4', { text: 'Grabbing seats' }), el('p', { class: 'muted', text: j.note }));
       case 'reserved':
@@ -269,7 +273,7 @@ export class BookingsColumn {
           el('div', { class: 'kv' }, el('span', { text: 'Paid' }), el('b', { text: j.fare ? `${j.fare.total} ৳` : '' }), el('span', { text: 'Order' }), el('b', { text: String(j.orderId ?? '') })),
           el('div', { class: 'row-actions' }, j.ticketFile ? el('a', { class: 'btn btn-primary', href: withToken(`/tickets/${j.ticketFile}`), target: '_blank', rel: 'noopener' }, 'Open ticket PDF') : el('button', { class: 'btn', onclick: () => void this.send(id, `ticket ${j.orderId ?? ''}`) }, 'Fetch PDF')));
       case 'failed':
-        return el('div', { class: 'action bad' }, el('h4', { text: 'Booking failed' }), el('p', { text: j.note }), el('p', { class: 'muted', text: 'Plan again from the Plan side when ready.' }));
+        return el('div', { class: 'action bad' }, el('h4', { text: 'Booking failed' }), el('p', { text: j.note }), el('p', { class: 'muted', text: 'Plan again when ready.' }));
       case 'cancelled':
         return el('div', { class: 'action' }, el('h4', { text: 'Cancelled' }), el('p', { class: 'muted', text: 'Held seats are released by the railway within 5 minutes.' }));
     }

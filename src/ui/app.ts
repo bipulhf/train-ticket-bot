@@ -48,7 +48,7 @@ function nextOpening(): number {
 
 function tickClock(): void {
   const n = document.getElementById('next-open');
-  if (n) n.innerHTML = `Next release in <b>${fmtRemaining(nextOpening() - Date.now())}</b>`;
+  if (n) n.innerHTML = `Next sale opens in <b>${fmtRemaining(nextOpening() - Date.now())}</b>`;
 }
 
 function applyState(s: UiState): void {

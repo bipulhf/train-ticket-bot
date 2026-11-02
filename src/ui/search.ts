@@ -37,12 +37,13 @@ export class PlanColumn {
         this.planSummary,
         el('div', { class: 'field' }, el('span', { text: 'Passengers' }), this.passengerList),
         el('div', { class: 'field' }, this.accountLabel, this.accountPicks),
-        el('label', { class: 'switch' }, watch, el('span', { text: 'Keep checking every 5 minutes until seats free up (for sold-out trains), then book' })),
-        el('label', { class: 'switch' }, autogo, el('span', { text: 'Confirm automatically after the OTP (skips the final check; account still locks 15 min if you do not pay)' })),
+        el('div', { class: 'plan-options' },
+          el('label', { class: 'switch' }, watch, el('span', { class: 'switch-text' }, 'Watch a sold-out train', el('small', { text: 'Checks every 30 seconds until a seat frees up, then books.' }))),
+          el('label', { class: 'switch' }, autogo, el('span', { class: 'switch-text' }, 'Confirm automatically after the OTP', el('small', { text: 'Skips the final check. An unpaid booking still locks the account for 15 minutes.' })))),
         this.planActions,
       ));
     root.append(
-      el('div', { class: 'section-title' }, el('h2', { text: 'Plan a trip' }), el('span', { class: 'muted', text: 'A little planning. A smoother journey.' })),
+      el('div', { class: 'section-title' }, el('h2', { text: 'Plan a trip' })),
       this.form, this.results, this.plan,
     );
     this.renderPlan();
@@ -117,11 +118,11 @@ export class PlanColumn {
     const form = el('form', { class: 'search-card', onsubmit: (e) => { e.preventDefault(); void this.search(); } },
       el('div', { class: 'route-row' }, el('label', { class: 'field' }, el('span', { text: 'From' }), from), swap, el('label', { class: 'field' }, el('span', { text: 'To' }), to)),
       el('div', { class: 'meta-row' },
-        el('div', { class: 'field field-days' }, el('span', { text: 'Journey date' }), el('span', { class: 'field-hint', text: 'Tickets open 10 days before travel, at 08:00 BST.' }), days),
+        el('div', { class: 'field field-days' }, el('span', { text: 'Journey date' }), days),
         el('div', { class: 'field' }, el('span', { text: 'Adults' }), stepper('adults', 1)),
         el('div', { class: 'field' }, el('span', { text: 'Children (3 to 12)' }), stepper('children', 0)),
       ),
-      el('div', { class: 'pref-row' }, el('span', { class: 'field-label', text: 'Your class preferences' }), el('span', { class: 'hint', text: 'Pick in order of preference. Up to 4 seats per account.' }), chips),
+      el('div', { class: 'pref-row' }, el('span', { class: 'field-label', text: 'Classes, in order of preference' }), chips),
       el('div', { class: 'search-actions' }, search, note),
     );
     this.noteEl = note;
@@ -240,7 +241,7 @@ export class PlanColumn {
       if (!row) {
         row = el('div', { class: 'passenger' },
           el('input', { class: 'input', maxlength: '25', oninput: (e) => { d.names[i] = (e.target as HTMLInputElement).value; } }),
-          el('span', { class: 'input', style: 'display:flex;align-items:center;color:var(--muted)' }));
+          el('span'));
         this.passengerList.append(row);
       }
       const input = row.querySelector('input')!;
@@ -264,10 +265,10 @@ export class PlanColumn {
       el('div', {}, el('span', { text: 'Classes in order' }), el('b', { text: d.classes.join(' › ') || 'Pick at least one' })),
       el('div', {}, el('span', { text: 'Train' }), el('b', { text: d.train ?? 'First train with seats' })),
     );
-    this.accountLabel.textContent = `Book with (each account books ${total} seat${total > 1 ? 's' : ''} on its own)`;
+    this.accountLabel.textContent = `Book with · each account books ${total} seat${total > 1 ? 's' : ''}`;
     this.accountPicks.replaceChildren(...picks.childNodes);
-    const note = d.watch ? 'Searches every 5 minutes from now. When seats show up it holds them and asks you for the OTP.'
-      : isOpen ? 'Runs immediately through each selected account.' : 'The bot logs out, logs in again 5 minutes before and starts polling 3 seconds before opening.';
+    const note = d.watch ? 'Starts now. You get an OTP request when a seat is held.'
+      : isOpen ? 'Runs now on each selected account.' : 'Logs in fresh 5 minutes before 08:00 BST and starts polling 3 seconds before.';
     this.planActions.replaceChildren(cta, el('span', { class: 'note', text: note }));
   }
 
