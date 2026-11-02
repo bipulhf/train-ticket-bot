@@ -267,10 +267,10 @@ export class BookingsColumn {
         const next = j.nextCheckAt ?? null;
         return el('div', { class: 'action' },
           el('h4', { text: 'Watching for a free seat' }),
-          el('p', { class: 'run-line' },
-            el('b', { text: String(j.checks ?? 0) }), ` check${j.checks === 1 ? '' : 's'} so far`,
-            j.lastCheckAt ? `, last at ${clockSec(j.lastCheckAt)}` : '', '. ',
-            el('span', { class: 'next' }, next ? el('span', {}, 'Next in ', ticker(next, 'a moment')) : 'Checking now…')),
+          el('dl', { class: 'run-stats' },
+            el('div', {}, el('dt', { text: 'Checks so far' }), el('dd', { text: String(j.checks ?? 0) })),
+            el('div', {}, el('dt', { text: 'Last check' }), el('dd', { title: j.lastCheckAt ? clockSec(j.lastCheckAt) : '', text: j.lastCheckAt ? clockDhaka(j.lastCheckAt) : '–' })),
+            el('div', {}, el('dt', { text: 'Next check' }), el('dd', {}, next ? ticker(next, 'now') : 'now'))),
           j.note && j.note !== 'checking now' ? el('p', { class: 'run-note', text: j.note }) : null,
           el('p', { class: 'muted', text: `Searches every ${every(j.watchEveryMs ?? 30_000)} until the journey day ends. When a seat frees up the bot holds it and asks you for the OTP.` }),
           el('div', { class: 'row-actions' }, cancel));

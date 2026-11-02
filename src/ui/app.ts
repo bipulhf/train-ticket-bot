@@ -24,6 +24,8 @@ function showTab(name: 'plan' | 'bookings'): void {
   document.querySelectorAll<HTMLButtonElement>('.tab').forEach((t) => t.classList.toggle('is-active', t.dataset['tab'] === name));
   planRoot.classList.toggle('is-active', name === 'plan');
   bookingsRoot.classList.toggle('is-active', name === 'bookings');
+  // The day strip is drawn while hidden, so centre the chosen day once Plan is visible.
+  if (name === 'plan') planRoot.querySelector('.day.is-on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
 async function loadStations(): Promise<void> {
