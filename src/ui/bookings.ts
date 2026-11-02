@@ -5,6 +5,7 @@ import type { AccountView, ChatMessage, JobState, JobView, UiState } from '../sh
 import { Activity } from './activity.js';
 import { api, withToken } from './api.js';
 import { countdown, el, liveBadge, otpInput, pill, ticker, toast } from './components.js';
+import { confirmDialog } from './dialog.js';
 import { clockDhaka, fmtDhaka } from './format.js';
 
 const STEPS: { label: string; states: JobState[] }[] = [
@@ -103,6 +104,16 @@ export class BookingsColumn {
     this.activities.get(m.accountId)?.append(m);
   }
 
+  /** Select an account and bring its next action into view, focusing the OTP box when there is one. */
+  focusAccount(id: string): void {
+    this.select(id);
+    requestAnimationFrame(() => {
+      const card = this.cards.get(id);
+      card?.querySelector('.action')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      card?.querySelector<HTMLInputElement>('.otp input')?.focus({ preventScroll: true });
+    });
+  }
+
   private select(id: string): void {
     this.selected = id;
     this.renderRail();
@@ -178,7 +189,7 @@ export class BookingsColumn {
         el('button', { class: 'btn btn-sm', type: 'button', onclick: () => { void this.send(acc.id, 'notify'); toast('Test alert sent.'); } }, 'Send test'))
       : el('div', { class: 'alerts-line', text: 'Phone alerts are off for this account.' });
     const remove = el('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: async () => {
-      if (!confirm(`Remove ${acc.label} (${acc.mobile}) from the bot? Its browser profile stays on disk.`)) return;
+      if (!(await confirmDialog({ title: `Remove ${acc.label}?`, text: `${acc.mobile} leaves the bot. Its browser profile stays on disk, so you can add it back later.`, confirm: 'Remove account', cancel: 'Keep account', danger: true }))) return;
       try { await api(`/api/accounts/${encodeURIComponent(acc.id)}`, { method: 'DELETE' }); toast('Account removed.'); } catch (e) { toast((e as Error).message); }
     } }, 'Remove account');
     box.replaceChildren(alerts, el('div', {}, remove));
@@ -236,7 +247,9 @@ export class BookingsColumn {
 
   private action(acc: AccountView, j: JobView): HTMLElement {
     const id = acc.id;
-    const cancel = el('button', { class: 'btn btn-danger', onclick: () => { if (confirm('Cancel this booking?')) void this.send(id, 'cancel'); } }, 'Cancel');
+    const cancel = el('button', { class: 'btn btn-danger', onclick: async () => {
+      if (await confirmDialog({ title: 'Cancel this booking?', text: `${j.from} → ${j.to}, ${j.date}. The bot stops, and any seats it holds are released by the railway within 5 minutes.`, confirm: 'Cancel booking', cancel: 'Keep booking', danger: true })) void this.send(id, 'cancel');
+    } }, 'Cancel');
     const hold = j.holdExpiresAt ? countdown(j.holdExpiresAt, 'Seats held for') : null;
     switch (j.state) {
       case 'scheduled':

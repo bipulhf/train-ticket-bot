@@ -75,7 +75,7 @@ function connectWs(): void {
     if (msg.type === 'state') applyState(msg.state);
     else if (msg.type === 'chat') {
       bookings.appendEvent(msg.message);
-      alertFor(msg.message, state?.accounts.find((a) => a.id === msg.message.accountId)?.label ?? msg.message.accountId);
+      alertFor(msg.message, state?.accounts.find((a) => a.id === msg.message.accountId)?.label ?? msg.message.accountId, (id) => { showTab('bookings'); bookings.focusAccount(id); });
     }
   };
 }
