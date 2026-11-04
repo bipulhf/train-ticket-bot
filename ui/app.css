@@ -1,7 +1,7 @@
 /* Train Bot UI in the RoleMatch style: near-white canvas, white cards with a hairline ring and a soft
    lift, ink pill buttons, Hanken Grotesk, and solid pastel tiles that colour-code each booking stage. */
 :root {
-  --bg: oklch(0.992 0.0015 285);
+  --bg: oklch(0.972 0.003 285);
   --surface: oklch(0.999 0.0005 285);
   --surface-2: oklch(0.965 0.003 285);
   --line: oklch(0.92 0.004 285);

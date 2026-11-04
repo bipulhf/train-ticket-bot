@@ -2,7 +2,7 @@
 
 ## Visual Theme
 
-Follows the RoleMatch site (rolematch.sajoki.com): near-white canvas, white cards with a 1 px hairline ring and a soft lift shadow, large radii (28 px cards, 22 px inner tiles), a floating rounded header bar, ink-black pill buttons with white outlined pill secondaries, and solid pastel tiles holding ink text. Big medium-weight headings with tight tracking; tiny uppercase tracked labels inside tiles and stats.
+Follows the RoleMatch site (rolematch.sajoki.com): soft grey-white canvas, white cards with a 1 px hairline ring and a soft lift shadow, large radii (28 px cards, 22 px inner tiles), a floating rounded header bar, ink-black pill buttons with white outlined pill secondaries, and solid pastel tiles holding ink text. Big medium-weight headings with tight tracking; tiny uppercase tracked labels inside tiles and stats.
 
 Scene: a bright room at 07:58, phone in hand; or a laptop in the evening. Light surfaces keep SMS-reading and screen-reading in the same brightness range.
 
