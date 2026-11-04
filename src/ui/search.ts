@@ -4,7 +4,7 @@ import type { AccountView, JobView, Passenger, SearchResult, TrainSummary, UiSta
 import { openAddAccount } from './add-account.js';
 import { api } from './api.js';
 import { countdown, el, toast } from './components.js';
-import { fmtDhaka, isoToJourney, saleOpenFromIso, todayIsoDhaka } from './format.js';
+import { fmtDhaka, isoAddDays, isoToJourney, saleOpenFromIso, todayIsoDhaka } from './format.js';
 
 const CLASSES = ['SHOVAN', 'S_CHAIR', 'SNIGDHA', 'F_SEAT', 'F_CHAIR', 'AC_S', 'F_BERTH', 'AC_B', 'AC_CHAIR'];
 
@@ -171,7 +171,8 @@ export class PlanColumn {
     if (!acc) { toast('Add an account first; the bot searches through its browser.'); return; }
     const open = saleOpenFromIso(d.iso) ?? 0;
     const probe = open > Date.now();
-    const date = probe ? (isoToJourney(todayIsoDhaka(9)) ?? journey) : journey;
+    // The API lists no trains before a date opens; a week earlier is the same weekday, so the same trains run.
+    const date = probe ? (isoToJourney(isoAddDays(d.iso, -7)) ?? journey) : journey;
     this.loading = true;
     this.searched = { date, probe };
     this.renderResults();

@@ -42,6 +42,11 @@ export function saleOpenFromIso(iso: string): number | null {
   return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - 10 * 86400_000 + 8 * 3600_000 - DHAKA_MS;
 }
 
+/** Same ISO date moved by whole days: isoAddDays("2026-11-15", -7) is "2026-11-08". */
+export function isoAddDays(iso: string, days: number): string {
+  return new Date(Date.parse(iso + 'T00:00:00Z') + days * 86400_000).toISOString().slice(0, 10);
+}
+
 export function todayIsoDhaka(offsetDays = 0): string {
   return new Date(Date.now() + DHAKA_MS + offsetDays * 86400_000).toISOString().slice(0, 10);
 }
