@@ -315,7 +315,7 @@ export class BookingJob {
       this.say(`Could not open seat layout: ${bn.error ?? 'unknown'}`);
       return 'retry';
     }
-    const candidates = pickCandidates(bn.layout, v.seats);
+    const candidates = pickCandidates(bn.layout, v.seats, { coachPick: v.coachPick, seatPick: v.seatPick, myCoaches: v.myCoaches });
     if (candidates.length === 0) return 'retry';
     this.log.info('candidates', candidates.slice(0, 8).map((c) => c.seatNumber));
     const res = await rail.reserveSeats(candidates, v.seats);

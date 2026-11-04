@@ -149,6 +149,13 @@ export type JobState =
   | 'awaiting_otp' | 'passengers' | 'awaiting_go' | 'confirming' | 'awaiting_payment'
   | 'done' | 'failed' | 'cancelled';
 
+/** Which bogi to try first. "mine" uses JobSpec.myCoaches. */
+export const COACH_PICKS = ['middle', 'most-free', 'listed', 'mine'] as const;
+export type CoachPick = (typeof COACH_PICKS)[number];
+/** Which seats to prefer inside a bogi. */
+export const SEAT_PICKS = ['together', 'window', 'aisle', 'middle-rows'] as const;
+export type SeatPick = (typeof SEAT_PICKS)[number];
+
 export interface JobSpec {
   id: string;
   accountId: string;
@@ -164,6 +171,10 @@ export interface JobSpec {
   createdAt: number;
   /** Set for watch jobs: search this often until seats free up. Null for opening-time jobs. */
   watchEveryMs?: number | null;
+  /** Seat-picking choices. Jobs saved before these existed have none and use the defaults. */
+  coachPick?: CoachPick;
+  seatPick?: SeatPick;
+  myCoaches?: string[];
 }
 
 export interface FareBreakdown {

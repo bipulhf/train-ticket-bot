@@ -1,5 +1,5 @@
 // Chat command parsing. Syntax: `verb key=value key="quoted value" flag`.
-import type { Passenger } from '../shared/protocol.js';
+import { COACH_PICKS, SEAT_PICKS, type CoachPick, type Passenger, type SeatPick } from '../shared/protocol.js';
 import { normaliseJourneyDate } from './clock.js';
 
 export interface BookCommand {
@@ -14,6 +14,9 @@ export interface BookCommand {
   autoGo: boolean;
   now: boolean;
   watch: boolean;
+  coachPick: CoachPick;
+  seatPick: SeatPick;
+  myCoaches: string[];
 }
 export interface SearchCommand { kind: 'search'; from: string; to: string; date: string; cls: string }
 export type Command =
@@ -35,9 +38,10 @@ export type Command =
 
 export const HELP = [
   'Commands:',
-  'book from=Dhaka to=Rajshahi date=18-Oct-2026 class=SNIGDHA,S_CHAIR seats=2 [train="SILK CITY EXPRESS (753)"] [names="Rahim Uddin,Karim Mia"] [child=0] [autogo] [now] [watch]',
+  'book from=Dhaka to=Rajshahi date=18-Oct-2026 class=SNIGDHA,S_CHAIR seats=2 [train="SILK CITY EXPRESS (753)"] [names="Rahim Uddin,Karim Mia"] [child=0] [coach=middle] [seat=together] [autogo] [now] [watch]',
   '  schedules for 8:00 AM BST ten days before the journey; "now" books immediately.',
   '  add "watch" to search every 30 seconds until seats free up, then book.',
+  '  coach=middle|most-free|listed, or your bogis like coach=UMA,CHA. seat=together|window|aisle|middle-rows.',
   'search from=Dhaka to=Joydebpur date=09-Oct-2026 class=S_CHAIR   dry search, shows availability',
   'otp 1234      booking OTP from your SMS',
   'go            confirm booking and get the bKash link (locks the account for 15 min)',
@@ -73,6 +77,17 @@ function kv(tokens: string[]): { opts: Map<string, string>; flags: Set<string> }
     } else flags.add(t.toLowerCase());
   }
   return { opts, flags };
+}
+
+/** Validated seat-picking choices. Anything unknown, or "mine" with no names, falls back to the defaults. */
+export function readPicks(coachPick: unknown, seatPick: unknown, myCoaches: unknown): Pick<BookCommand, 'coachPick' | 'seatPick' | 'myCoaches'> {
+  const names = Array.isArray(myCoaches) ? myCoaches.map((c) => String(c).trim().toUpperCase()).filter(Boolean) : [];
+  const coach = COACH_PICKS.find((c) => c === coachPick) ?? 'middle';
+  return {
+    coachPick: coach === 'mine' && names.length === 0 ? 'middle' : coach,
+    seatPick: SEAT_PICKS.find((s) => s === seatPick) ?? 'together',
+    myCoaches: coach === 'mine' ? names : [],
+  };
 }
 
 const stationCase = (s: string): string => s.split('_').map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join('_');
@@ -118,9 +133,14 @@ export function parseCommand(text: string): Command {
       const passengers: Passenger[] | null = names.length
         ? names.slice(0, seats).map((name, i) => ({ name, type: i >= seats - child ? 'child' : 'adult' }))
         : null;
+      const coach = (opts.get('coach') ?? 'middle').trim();
+      const isKeyword = COACH_PICKS.some((c) => c === coach.toLowerCase());
+      const seat = (opts.get('seat') ?? 'together').trim().toLowerCase();
+      if (!SEAT_PICKS.some((s) => s === seat)) return { kind: 'error', message: `seat must be one of ${SEAT_PICKS.join(', ')}` };
+      const picks = readPicks(isKeyword ? coach.toLowerCase() : 'mine', seat, isKeyword ? [] : coach.split(','));
       return {
         kind: 'book', from: stationCase(from), to: stationCase(to), date, classes, seats,
-        train: opts.get('train') ?? null, passengers, autoGo: flags.has('autogo'), now: flags.has('now'), watch: flags.has('watch'),
+        train: opts.get('train') ?? null, passengers, autoGo: flags.has('autogo'), now: flags.has('now'), watch: flags.has('watch'), ...picks,
       };
     }
     default:

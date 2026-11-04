@@ -274,7 +274,7 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
 
   announceJob(spec: JobView): void {
     const when = spec.watchEveryMs ? `now and every ${spec.watchEveryMs < 60_000 ? `${Math.round(spec.watchEveryMs / 1000)} s` : `${Math.round(spec.watchEveryMs / 60_000)} min`} until seats free up` : spec.openAt <= now() ? 'now' : `at ${formatDhaka(spec.openAt)}`;
-    this.say(spec.accountId, `Booking planned: ${spec.seats} x ${spec.classes.join('/')} ${spec.from} to ${spec.to} on ${spec.date}${spec.train ? `, train ${spec.train}` : ''}. Runs ${when}. Passengers: ${spec.passengers.map((p) => p.name).join(', ')}.`, undefined, undefined,
+    this.say(spec.accountId, `Booking planned: ${spec.seats} x ${spec.classes.join('/')} ${spec.from} to ${spec.to} on ${spec.date}${spec.train ? `, train ${spec.train}` : ''}. Runs ${when}. Passengers: ${spec.passengers.map((p) => p.name).join(', ')}. Bogi: ${spec.coachPick === 'mine' ? spec.myCoaches?.join(', ') : spec.coachPick ?? 'middle'}. Seats: ${spec.seatPick ?? 'together'}.`, undefined, undefined,
       { type: 'job.created', data: { id: spec.id, from: spec.from, to: spec.to, date: spec.date, seats: spec.seats, classes: spec.classes, train: spec.train, openAt: spec.openAt, passengers: spec.passengers.map((p) => p.name) } }, 'success');
   }
 
@@ -289,6 +289,7 @@ export class Engine extends EventEmitter<{ chat: [ChatMessage]; state: [] }> {
       id: `${id}-${Date.now().toString(36)}`, accountId: id, from: cmd.from, to: cmd.to, date: cmd.date, classes: cmd.classes,
       seats: cmd.seats, train: cmd.train, passengers: cmd.passengers ?? acc.passengers.slice(0, cmd.seats), autoGo: cmd.autoGo,
       openAt: cmd.now || cmd.watch ? now() : openAt, createdAt: Date.now(), watchEveryMs: cmd.watch ? this.cfg.watchIntervalMs : null,
+      coachPick: cmd.coachPick, seatPick: cmd.seatPick, myCoaches: cmd.myCoaches,
     };
     for (let i = spec.passengers.length; i < spec.seats; i++) spec.passengers.push({ name: acc.passengers[i]?.name ?? `Passenger ${i + 1}`, type: 'adult' });
     spec.passengers = spec.passengers.slice(0, spec.seats);

@@ -5,6 +5,7 @@ import { openAddAccount } from './add-account.js';
 import { api } from './api.js';
 import { countdown, el, toast } from './components.js';
 import { fmtDhaka, isoAddDays, isoToJourney, saleOpenFromIso, todayIsoDhaka } from './format.js';
+import { PickFields, pickSummary } from './pick-options.js';
 import { StationPicker } from './station-picker.js';
 
 const CLASSES = ['SHOVAN', 'S_CHAIR', 'SNIGDHA', 'F_SEAT', 'F_CHAIR', 'AC_S', 'F_BERTH', 'AC_B', 'AC_CHAIR'];
@@ -40,6 +41,7 @@ export class PlanColumn {
   private readonly status = el('div', { class: 'plan-status' });
   private readonly fromPicker = new StationPicker('station-from', 'Dhaka', (v) => { this.draft.from = v; this.renderPlan(); });
   private readonly toPicker = new StationPicker('station-to', 'Rajshahi', (v) => { this.draft.to = v; this.renderPlan(); });
+  private readonly picks = new PickFields(() => this.renderPlan());
   private readonly form: HTMLElement;
 
   constructor(private readonly root: HTMLElement, private readonly onScheduled: () => void) {
@@ -51,6 +53,7 @@ export class PlanColumn {
         this.planSummary,
         el('div', { class: 'field' }, el('span', { text: 'Passengers' }), this.passengerList),
         el('div', { class: 'field' }, this.accountLabel, this.accountPicks),
+        this.picks.root,
         el('div', { class: 'plan-options' },
           el('label', { class: 'switch' }, watch, el('span', { class: 'switch-text' }, 'Watch a sold-out train', el('small', { text: 'Checks every 30 seconds until a seat frees up, then books.' }))),
           el('label', { class: 'switch' }, autogo, el('span', { class: 'switch-text' }, 'Confirm automatically after the OTP', el('small', { text: 'Skips the final check. An unpaid booking still locks the account for 15 minutes.' })))),
@@ -290,6 +293,7 @@ export class PlanColumn {
       el('div', {}, el('span', { text: 'Seats' }), el('b', { text: `${total} (${d.adults} adult${d.children ? `, ${d.children} child` : ''})` })),
       el('div', {}, el('span', { text: 'Classes in order' }), el('b', { text: d.classes.join(' › ') || 'Pick at least one' })),
       el('div', {}, el('span', { text: 'Train' }), el('b', { text: d.train ?? 'First train with seats' })),
+      el('div', {}, el('span', { text: 'Bogi and seats' }), el('b', { text: pickSummary(this.picks.value) })),
     );
     this.accountLabel.textContent = `Book with · each account books ${total} seat${total > 1 ? 's' : ''}`;
     this.accountPicks.replaceChildren(...picks.childNodes);
@@ -306,8 +310,10 @@ export class PlanColumn {
     const passengers: Passenger[] = [];
     for (let i = 0; i < total; i++) passengers.push({ name: (d.names[i] ?? '').trim(), type: i >= d.adults ? 'child' : 'adult' });
     if (passengers.some((p) => !p.name)) { toast('Every passenger needs a name.'); return; }
+    const picks = this.picks.value;
+    if (picks.coachPick === 'mine' && !picks.myCoaches.length) { toast('Type at least one bogi name, or choose another bogi option.'); return; }
     const open = saleOpenFromIso(d.iso) ?? 0;
-    const body = { from: d.from, to: d.to, date: journey, classes: d.classes, seats: total, train: d.train, passengers, autoGo: d.autoGo, now: open <= Date.now(), watch: d.watch };
+    const body = { ...picks, from: d.from, to: d.to, date: journey, classes: d.classes, seats: total, train: d.train, passengers, autoGo: d.autoGo, now: open <= Date.now(), watch: d.watch };
     let ok = 0;
     for (const id of d.accounts) {
       try { await api<{ job: JobView }>('/api/book', { method: 'POST', body: JSON.stringify({ accountId: id, ...body }) }); ok++; }

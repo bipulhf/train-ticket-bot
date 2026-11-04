@@ -8,6 +8,7 @@ import { api, withToken } from './api.js';
 import { countdown, el, liveBadge, otpInput, pill, ticker, toast } from './components.js';
 import { confirmDialog } from './dialog.js';
 import { clockDhaka, fmtDhaka } from './format.js';
+import { pickSummary } from './pick-options.js';
 
 const STEPS: { label: string; states: JobState[] }[] = [
   { label: 'Armed', states: ['scheduled', 'preparing', 'waiting_open'] },
@@ -241,7 +242,7 @@ export class BookingsColumn {
       top.append(title, liveBadge(j.state === 'scheduled' || j.state === 'waiting_open' ? 'Armed' : 'Running'));
     }
     body.append(
-      el('div', { class: 'trip-line' }, el('b', { text: `${j.from} → ${j.to}` }), el('span', { text: `${j.date} · ${j.seats} × ${j.classes.join(' › ')} · ${j.train ?? 'first train with seats'}` }), el('span', { text: j.passengers.map((p) => p.name).join(', ') })),
+      el('div', { class: 'trip-line' }, el('b', { text: `${j.from} → ${j.to}` }), el('span', { text: `${j.date} · ${j.seats} × ${j.classes.join(' › ')} · ${j.train ?? 'first train with seats'}` }), el('span', { text: j.passengers.map((p) => p.name).join(', ') }), el('span', { text: pickSummary(j) })),
       this.stepper(j),
       action,
     );

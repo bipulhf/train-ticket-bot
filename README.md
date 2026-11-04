@@ -68,13 +68,13 @@ Deep link to prefill a search: `/?from=Dhaka&to=Rajshahi&date=2026-10-18&class=S
 ## Commands (chat)
 
 ```
-book from=Dhaka to=Rajshahi date=18-Oct-2026 class=SNIGDHA,S_CHAIR seats=2 [train="SILK CITY"] [names="A,B"] [child=0] [autogo] [now] [watch]
+book from=Dhaka to=Rajshahi date=18-Oct-2026 class=SNIGDHA,S_CHAIR seats=2 [train="SILK CITY"] [names="A,B"] [child=0] [coach=middle] [seat=together] [autogo] [now] [watch]
 search from=Dhaka to=Joydebpur date=09-Oct-2026 class=S_CHAIR
 otp 1234      go      resend      cancel      status      notify      login      screenshot      history      ticket <orderId>
 browser start|stop|restart
 ```
 
-`book` schedules the job: 5 minutes before 08:00 BST, at 07:55 (ten days before the journey), the bot logs out, logs in again with the saved password, opens the search page and arms itself; 3 seconds before opening it polls the search API every 500 ms. The moment the train shows online seats in the first class you listed that has any, it clicks BOOK NOW, picks seats (adjacent first, same row second, any seat third), reserves them one by one, clicks CONTINUE PURCHASE and asks you for the SMS OTP in the chat. After the OTP it fills passenger names and shows the fare. Reply `go` and it confirms the booking and posts a one-time bKash link. Pay on your phone within 15 minutes. The bot polls your purchase history, downloads the PDF and posts it in the chat.
+`book` schedules the job: 5 minutes before 08:00 BST, at 07:55 (ten days before the journey), the bot logs out, logs in again with the saved password, opens the search page and arms itself; 3 seconds before opening it polls the search API every 500 ms. The moment the train shows online seats in the first class you listed that has any, it clicks BOOK NOW, picks seats (see "Choosing bogi and seats"), reserves them one by one, clicks CONTINUE PURCHASE and asks you for the SMS OTP in the chat. After the OTP it fills passenger names and shows the fare. Reply `go` and it confirms the booking and posts a one-time bKash link. Pay on your phone within 15 minutes. The bot polls your purchase history, downloads the PDF and posts it in the chat.
 
 `now` books immediately (date already open). `autogo` skips the `go` confirmation.
 
@@ -85,6 +85,26 @@ browser start|stop|restart
 Phone: each account has its own ntfy topic, so each person only gets alerts for their own account. Install the ntfy app (Android or iPhone) and subscribe to the topic that `status` shows in that account's chat; several phones can subscribe to the same topic, and one phone can subscribe to several accounts. The bot names each topic after the account, like `trainbot_bipul`, and saves it as `ntfyTopic`; change it to something harder to guess if you want. It pushes when you are needed (OTP, `go`, bKash link, Cloudflare click) at urgent priority, plus failures and issued tickets. `notify` sends a test push. Anyone who knows the topic can read the alerts, and a name-based topic is easy to guess on the public ntfy.sh. The bKash link stays out of the push unless you set `ntfyPaymentLink` (use that only with your own ntfy server).
 
 Desktop: with the UI open in a background tab, the same moments beep, blink the tab title and show a system notification. Click anywhere in the UI once after opening it, so the browser allows sound and asks for notification permission.
+
+## Choosing bogi and seats
+
+Set these under "Your plan", or with `coach=` and `seat=` on the `book` command. The defaults are the first option in each list.
+
+Bogi, the order they are tried in:
+
+- **Middle first** (`middle`): middle bogis, then the first and last only when those run out.
+- **Most free seats** (`most-free`): the emptiest bogi first.
+- **Railway order** (`listed`): the order the railway lists them.
+- **My bogis** (`coach=UMA,CHA`): your bogis in the order you type them, then the others.
+
+Seats, the preference inside a bogi:
+
+- **Together** (`together`): front rows first.
+- **Window** (`window`): window seats, or a group that includes the window.
+- **Aisle** (`aisle`): aisle seats, or a group that includes the aisle.
+- **Middle rows** (`middle-rows`): rows near the middle of the bogi.
+
+Every option keeps seats side by side first, then in the same row, then scattered. Bogi order beats seat preference inside each of those steps. When the preferred seats are gone the bot takes any free seat rather than lose the booking.
 
 ## Things the site enforces (learned the hard way)
 

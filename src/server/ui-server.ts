@@ -6,6 +6,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import type { UiPush } from '../shared/protocol.js';
 import type { Engine } from './engine.js';
 import { formatDhaka, normaliseJourneyDate } from './clock.js';
+import { readPicks } from './commands.js';
 import { logger } from './log.js';
 
 const log = logger('ui');
@@ -111,6 +112,7 @@ export class UiServer {
           kind: 'book', from: String(b['from']), to: String(b['to']), date, classes,
           seats: Math.min(4, Math.max(1, Number(b['seats']) || 1)), train: b['train'] ? String(b['train']) : null,
           passengers: passengers && passengers.length ? passengers : null, autoGo: b['autoGo'] === true, now: b['now'] === true, watch: b['watch'] === true,
+          ...readPicks(b['coachPick'], b['seatPick'], b['myCoaches']),
         });
         this.engine.announceJob(job.view);
         return this.json(res, 200, { ok: true, job: job.view });
