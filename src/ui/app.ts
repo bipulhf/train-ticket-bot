@@ -4,8 +4,8 @@ import type { UiPush, UiState } from '../shared/protocol.js';
 import { alertFor, initAlerts } from './alerts.js';
 import { api, setToken, token } from './api.js';
 import { BookingsColumn, stageOf } from './bookings.js';
-import { el, fmtRemaining } from './components.js';
-import { PlanColumn } from './search.js';
+import { fmtRemaining } from './components.js';
+import { centerChosenDay, PlanColumn } from './search.js';
 
 let state: UiState | null = null;
 const planRoot = document.getElementById('plan') as HTMLElement;
@@ -25,18 +25,23 @@ function showTab(name: 'plan' | 'bookings'): void {
   planRoot.classList.toggle('is-active', name === 'plan');
   bookingsRoot.classList.toggle('is-active', name === 'bookings');
   // The day strip is drawn while hidden, so centre the chosen day once Plan is visible.
-  if (name === 'plan') planRoot.querySelector('.day.is-on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  if (name === 'plan') centerChosenDay(planRoot);
 }
 
+function openBooking(id: string): void {
+  showTab('bookings');
+  bookings.focusAccount(id);
+}
+
+let stationsLoaded = false;
 async function loadStations(): Promise<void> {
   const acc = state?.accounts.find((a) => a.connected);
-  if (!acc || document.getElementById('stations')) return;
+  if (!acc || stationsLoaded) return;
   try {
     const list = await api<{ name: string }[]>(`/api/stations?account=${encodeURIComponent(acc.id)}`);
     if (!list.length) return;
-    const dl = el('datalist', { id: 'stations' });
-    for (const s of list) dl.append(el('option', { value: s.name }));
-    document.body.append(dl);
+    stationsLoaded = true;
+    plan.setStations(list.map((s) => s.name));
   } catch { /* retry on next state push */ }
 }
 
@@ -57,6 +62,7 @@ function applyState(s: UiState): void {
   state = s;
   plan.setState(s);
   bookings.setState(s);
+  plan.setStatus(bookings.statusCards(openBooking));
   const dot = document.querySelector('.tab-dot') as HTMLElement | null;
   if (dot) {
     // Pulsing violet while a booking runs; red when one needs you.
@@ -77,7 +83,7 @@ function connectWs(): void {
     if (msg.type === 'state') applyState(msg.state);
     else if (msg.type === 'chat') {
       bookings.appendEvent(msg.message);
-      alertFor(msg.message, state?.accounts.find((a) => a.id === msg.message.accountId)?.label ?? msg.message.accountId, (id) => { showTab('bookings'); bookings.focusAccount(id); });
+      alertFor(msg.message, state?.accounts.find((a) => a.id === msg.message.accountId)?.label ?? msg.message.accountId, openBooking);
     }
   };
 }

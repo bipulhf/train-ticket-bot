@@ -5,12 +5,22 @@ import { openAddAccount } from './add-account.js';
 import { api } from './api.js';
 import { countdown, el, toast } from './components.js';
 import { fmtDhaka, isoAddDays, isoToJourney, saleOpenFromIso, todayIsoDhaka } from './format.js';
+import { StationPicker } from './station-picker.js';
 
 const CLASSES = ['SHOVAN', 'S_CHAIR', 'SNIGDHA', 'F_SEAT', 'F_CHAIR', 'AC_S', 'F_BERTH', 'AC_B', 'AC_CHAIR'];
 
 interface Draft {
   from: string; to: string; iso: string; adults: number; children: number;
   classes: string[]; train: string | null; autoGo: boolean; watch: boolean; names: string[]; accounts: Set<string>;
+}
+
+/** Centre the chosen day inside its strip. Scrolls only the strip: scrollIntoView would also move the page past the status cards. */
+export function centerChosenDay(root: HTMLElement): void {
+  const day = root.querySelector('.day.is-on');
+  const strip = day?.parentElement;
+  if (!day || !strip) return;
+  const d = day.getBoundingClientRect(), s = strip.getBoundingClientRect();
+  strip.scrollLeft += d.left + d.width / 2 - (s.left + s.width / 2);
 }
 
 export class PlanColumn {
@@ -27,6 +37,9 @@ export class PlanColumn {
   private readonly accountPicks = el('div', { class: 'accounts-pick' });
   private readonly accountLabel = el('span');
   private readonly planActions = el('div', { class: 'plan-actions' });
+  private readonly status = el('div', { class: 'plan-status' });
+  private readonly fromPicker = new StationPicker('station-from', 'Dhaka', (v) => { this.draft.from = v; this.renderPlan(); });
+  private readonly toPicker = new StationPicker('station-to', 'Rajshahi', (v) => { this.draft.to = v; this.renderPlan(); });
   private readonly form: HTMLElement;
 
   constructor(private readonly root: HTMLElement, private readonly onScheduled: () => void) {
@@ -44,6 +57,7 @@ export class PlanColumn {
         this.planActions,
       ));
     root.append(
+      this.status,
       el('div', { class: 'section-title' }, el('h2', { text: 'Plan a trip' })),
       this.form, this.results, this.plan,
     );
@@ -61,14 +75,24 @@ export class PlanColumn {
   }
   private pendingAuto = false;
 
+  setStations(names: string[]): void {
+    this.fromPicker.setStations(names);
+    this.toPicker.setStations(names);
+  }
+
+  /** Live per-account status, the same blocks the Bookings tab shows. */
+  setStatus(cards: HTMLElement[]): void {
+    this.status.replaceChildren(...cards);
+  }
+
   /** Prefill from URL: ?from=Dhaka&to=Rajshahi&date=2026-10-18&class=SNIGDHA,S_CHAIR&seats=2 */
   private applyUrl(): void {
     const q = new URLSearchParams(location.search);
     const from = q.get('from'), to = q.get('to');
     if (!from || !to) return;
     this.draft.from = from; this.draft.to = to;
-    this.q<HTMLInputElement>('.input[placeholder=Dhaka]').value = from;
-    this.q<HTMLInputElement>('.input[placeholder=Rajshahi]').value = to;
+    this.fromPicker.value = from;
+    this.toPicker.value = to;
     const date = q.get('date');
     if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) { this.draft.iso = date; this.drawDays(); }
     const cls = (q.get('class') ?? '').split(',').map((c) => c.trim().toUpperCase()).filter((c) => CLASSES.includes(c));
@@ -89,15 +113,12 @@ export class PlanColumn {
     });
   }
 
-  private q<T extends HTMLElement>(sel: string): T { return this.form.querySelector(sel) as T; }
-
   private buildForm(): HTMLElement {
-    const from = el('input', { class: 'input', list: 'stations', placeholder: 'Dhaka', autocomplete: 'off', oninput: () => { this.draft.from = from.value.trim(); } });
-    const to = el('input', { class: 'input', list: 'stations', placeholder: 'Rajshahi', autocomplete: 'off', oninput: () => { this.draft.to = to.value.trim(); } });
+    const from = this.fromPicker, to = this.toPicker;
     const days = el('div', { class: 'days', role: 'radiogroup', 'aria-label': 'Journey date' });
     this.daysEl = days;
     this.drawDays();
-    const swap = el('button', { class: 'btn btn-icon', type: 'button', title: 'Swap stations', 'aria-label': 'Swap stations', onclick: () => { [from.value, to.value] = [to.value, from.value]; this.draft.from = from.value; this.draft.to = to.value; } }, '⇄');
+    const swap = el('button', { class: 'btn btn-icon', type: 'button', title: 'Swap stations', 'aria-label': 'Swap stations', onclick: () => { [from.value, to.value] = [to.value, from.value]; this.draft.from = from.value; this.draft.to = to.value; this.renderPlan(); } }, '⇄');
     const stepper = (key: 'adults' | 'children', min: number) => {
       const out = el('output', { text: String(this.draft[key]) });
       const dec = el('button', { type: 'button', 'aria-label': `fewer ${key}`, onclick: () => { if (this.draft[key] > min && this.total() > 1) { this.draft[key]--; out.value = String(this.draft[key]); this.renderPlan(); } } }, '−');
@@ -117,7 +138,9 @@ export class PlanColumn {
     const search = el('button', { class: 'btn btn-primary btn-lg', type: 'submit' }, 'Search trains');
     const note = el('span', { class: 'note' });
     const form = el('form', { class: 'search-card', onsubmit: (e) => { e.preventDefault(); void this.search(); } },
-      el('div', { class: 'route-row' }, el('label', { class: 'field' }, el('span', { text: 'From' }), from), swap, el('label', { class: 'field' }, el('span', { text: 'To' }), to)),
+      el('div', { class: 'route-row' },
+        el('div', { class: 'field' }, el('label', { for: from.input.id, text: 'From' }), from.root), swap,
+        el('div', { class: 'field' }, el('label', { for: to.input.id, text: 'To' }), to.root)),
       el('div', { class: 'meta-row' },
         el('div', { class: 'field field-days' }, el('span', { text: 'Journey date' }), days),
         el('div', { class: 'field' }, el('span', { text: 'Adults' }), stepper('adults', 1)),
@@ -154,7 +177,7 @@ export class PlanColumn {
         el('span', { class: 'st', text: status }));
       box.append(btn);
     }
-    requestAnimationFrame(() => box.querySelector('.day.is-on')?.scrollIntoView({ block: 'nearest', inline: 'center' }));
+    requestAnimationFrame(() => centerChosenDay(box));
   }
 
   private total(): number { return this.draft.adults + this.draft.children; }
@@ -193,7 +216,7 @@ export class PlanColumn {
     const d = this.draft;
     const head = el('div', { class: 'results-head' },
       el('h3', { text: `${d.from} → ${d.to}` }),
-      el('span', { class: 'muted', text: this.searched.probe ? `Not on sale yet. Trains shown for ${this.searched.date}; seat counts will differ on your date.` : `Seats online right now for ${this.searched.date}.` }),
+      el('span', { class: 'muted', text: this.searched.probe ? `Not on sale yet. Trains and fares from ${this.searched.date}, the same weekday a week earlier.` : `Seats online right now for ${this.searched.date}.` }),
     );
     box.append(head);
     if (this.loading) { for (let i = 0; i < 4; i++) box.append(el('div', { class: 'skeleton' })); return; }
@@ -205,7 +228,7 @@ export class PlanColumn {
         const none = s.online === 0 && !this.searched.probe;
         classes.append(el('button', { type: 'button', class: `fare ${on ? 'is-on' : ''} ${d.classes.includes(s.type) ? 'is-pref' : ''} ${none ? 'none' : ''}`, onclick: () => this.pick(t, s.type) },
           el('span', { class: 'cls', text: s.type }), el('span', { class: 'price', text: `৳${s.fare + s.vat}` }),
-          el('span', { class: 'seats', text: this.searched?.probe ? `${s.online} today` : s.online > 0 ? `${s.online} seats` : 'sold out' })));
+          this.searched?.probe ? null : el('span', { class: 'seats', text: s.online > 0 ? `${s.online} seats` : 'sold out' })));
       }
       box.append(el('div', { class: `result ${d.train === t.tripNumber ? 'is-selected' : ''}` },
         el('div', {}, el('div', { class: 'train', text: t.tripNumber }), el('div', { class: 'times' }, el('b', { text: t.departure }), '→', el('b', { text: t.arrival }))),

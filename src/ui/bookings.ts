@@ -102,6 +102,32 @@ export class BookingsColumn {
     return !!this.state?.accounts.some((a) => a.job && ACTIVE.includes(a.job.state));
   }
 
+  /**
+   * One card per account for the Plan tab: the same head and live job blocks as the Bookings card.
+   * A finished job shrinks to one line, so an old result does not push the search form down.
+   */
+  statusCards(openBooking: (id: string) => void): HTMLElement[] {
+    return (this.state?.accounts ?? []).map((acc) => {
+      const head = el('div', { class: 'booking-head' });
+      this.renderHead(head, acc);
+      const card = el('article', { class: 'booking', 'data-stage': stageKey(acc) }, head);
+      const j = acc.job;
+      if (j && ACTIVE.includes(j.state)) {
+        const body = el('div', { class: 'booking-body' });
+        this.renderBody(body, acc);
+        card.append(body);
+      } else if (j) {
+        const st = stageOf(acc);
+        const detail = j.state === 'done' ? `PNR ${j.pnr ?? ''}` : j.state === 'failed' ? j.note : '';
+        card.append(el('div', { class: 'job-result' },
+          pill(st.text, st.tone, true),
+          el('span', { text: `${j.from} → ${j.to}, ${j.date}${detail ? ` · ${detail}` : ''}` }),
+          el('button', { class: 'btn btn-sm', type: 'button', onclick: () => openBooking(acc.id) }, 'Details')));
+      }
+      return card;
+    });
+  }
+
   appendEvent(m: ChatMessage): void {
     this.activities.get(m.accountId)?.append(m);
   }

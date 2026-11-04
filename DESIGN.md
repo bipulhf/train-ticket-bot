@@ -35,6 +35,8 @@ Hanken Grotesk (Google Fonts) for everything; system monospace only for typed co
 - Header: floating white rounded bar (sticky, hairline + lift) with brand, Plan/Bookings tabs (active tab on a grey pill), the next-sale countdown on a sun chip and the live status chip.
 - Button: pills. Primary ink with a → on large CTAs; secondary white with a 20 % ink outline; quiet and danger are text pills. 44 px targets on primary actions.
 - Input: 48 px, 14 px radius, hairline border, lilac focus ring. Steppers are pills with round grey ± buttons.
+- Station picker: an input with a chevron and a floating white list, filtered as you type; the highlighted option is lilac.
+- Plan status: one booking card per account above the Plan form, with the same head, stepper and action tile as Bookings while a job runs. A finished job shrinks to one line.
 - Chips: outlined pills; selected classes turn ink with a sun preference number.
 - Day strip: 72 px rounded tiles with a hairline ring; opening-soon days are sun, the chosen day is ink.
 - Results: white rounded rows; fares are grey rounded tiles that go lilac on hover and ink when picked.
