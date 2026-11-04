@@ -28,11 +28,11 @@ Hanken Grotesk (Google Fonts) for everything; system monospace only for typed co
 
 ## Spacing and Layout
 
-4 px base. Rhythm: 4, 8, 12, 16, 24, 32, 48. One screen at a time on every size: Plan and Bookings are underline tabs in the app bar (centred from 640 px), and Bookings opens by default when a job is active or right after scheduling. Content is a single column, max width 880 px; the app bar aligns to the same width. Breakpoints at 640 and 1024 px.
+4 px base. Rhythm: 4, 8, 12, 16, 24, 32, 48. One screen at a time on every size: Plan and Bookings are pill tabs centred in the app bar, and Bookings opens by default when a job is active or right after scheduling. Content is a single column, max width 880 px; the app bar is wider, up to 72 rem. Breakpoints at 640 and 1024 px.
 
 ## Components
 
-- Header: floating white rounded bar (sticky, hairline + lift) with brand, Plan/Bookings tabs (active tab on a grey pill), the next-sale countdown on a sun chip and the live status chip.
+- Header: floating white pill bar (sticky, hairline + soft shadow, up to 72 rem wide) on a wrapper that fades the page out behind it. Brand, Plan/Bookings tabs (active tab is an ink pill) and connection status on one row at every size; below 640 px the brand shrinks to its mark. From 1024 px, the next-sale countdown sits on a small sun tile.
 - Button: pills. Primary ink with a → on large CTAs; secondary white with a 20 % ink outline; quiet and danger are text pills. 44 px targets on primary actions.
 - Input: 48 px, 14 px radius, hairline border, lilac focus ring. Steppers are pills with round grey ± buttons.
 - Station picker: an input with a chevron and a floating white list, filtered as you type; the highlighted option is lilac.

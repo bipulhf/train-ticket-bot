@@ -14,8 +14,8 @@
 <body>
 <div class="scenery" aria-hidden="true"><div class="scenery-track"></div><img class="scenery-train" src="/train.svg" alt=""></div>
 <a class="skip-link" href="#workspace">Skip to booking desk</a>
-<header class="app-bar">
-  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="5" y="3" width="14" height="15" rx="5" stroke="currentColor" stroke-width="1.7"/><path d="M5 10h14M9 6h6M8 18l-2 3m10-3 2 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="14" r="1" fill="currentColor"/><circle cx="15" cy="14" r="1" fill="currentColor"/></svg></span>Train Bot</a>
+<header class="app-head"><div class="app-bar">
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="5" y="3" width="14" height="15" rx="5" stroke="currentColor" stroke-width="1.7"/><path d="M5 10h14M9 6h6M8 18l-2 3m10-3 2 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="14" r="1" fill="currentColor"/><circle cx="15" cy="14" r="1" fill="currentColor"/></svg></span><span class="brand-name">Train Bot</span></a>
   <nav class="tabs" aria-label="Sections">
     <button class="tab is-active" data-tab="plan">Plan</button>
     <button class="tab" data-tab="bookings">Bookings<span class="tab-dot" hidden></span></button>
@@ -24,7 +24,7 @@
     <span class="next-open" id="next-open" title="Tickets go on sale daily at 8:00 AM BST"></span>
     <span class="pill" id="conn">connecting</span>
   </div>
-</header>
+</div></header>
 <main id="workspace" class="layout" tabindex="-1">
   <section id="plan" class="col col-plan" aria-label="Plan a trip"></section>
   <section id="bookings" class="col col-bookings" aria-label="Bookings"></section>
